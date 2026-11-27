@@ -5,6 +5,8 @@ cd "$(dirname "$0")"
 ZAN_HOME="${ZAN_HOME:-$HOME/Desktop/zan-lang}"
 OUT="${OUT:-build/xiuxian}"
 mkdir -p "$(dirname "$OUT")"
-"$ZAN_HOME/build/zanc" src --auto-stdlib --package-project "$ZAN_HOME" "$@" -o "$OUT" 2>&1 \
+# 共享层（只读引用）：common/platform/src（存档/设置/显示/本地化）、common/steam/src、common/input/src（手柄）。
+COMMON="${COMMON:-../common}"
+"$ZAN_HOME/build/zanc" src "$COMMON/platform/src" "$COMMON/steam/src" "$COMMON/input/src" --auto-stdlib --package-project "$ZAN_HOME" "$@" -o "$OUT" 2>&1 \
   | grep -v -E "debug info with an invalid version|duplicate libraries|nounwind|^Optimization report|^  (Escape|ARC|DCE|Devirt):|ZANPKG_MISSING" || true
 test -x "$OUT"
