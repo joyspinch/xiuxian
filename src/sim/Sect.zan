@@ -853,7 +853,7 @@ public class Sect {
                 int r = b.craft;
                 this.stock[r] = this.stock[r] + 1;
                 if (r == Res.Artifact) { this.artifactsMade = this.artifactsMade + 1; } else { this.pillsMade = this.pillsMade + 1; }
-                this.Log(d.name + " 炼成一" + (r == Res.Artifact ? "件" : "枚") + Res.Name(r) + "。", 1);
+                if (r != Res.PillQi || this.pillsMade <= 1) { this.Log(d.name + " 炼成一" + (r == Res.Artifact ? "件" : "枚") + Res.Name(r) + "。", 1); }
                 b.craft = -1; b.craftT = 0;
                 this.Release(d);
                 d.act = Act.Idle;

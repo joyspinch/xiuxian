@@ -12,6 +12,8 @@ public class Sim {
         string a2 = Environment.GetEnvironmentVariable("XX_SIM_YEARS");
         if (a1 != null && a1 != "") { seeds = Convert.ToInt32(a1); }
         if (a2 != null && a2 != "") { years = Convert.ToInt32(a2); }
+        bool idle = Environment.GetEnvironmentVariable("XX_SIM_IDLE") == "1";
+        if (idle) { Console.WriteLine("（对照组：掌门不管不问，不建造不招人）"); }
         double hours = years * 4 * Sect.DaysPerSeason * 24.0;
         int survived = 0;
         int wonN = 0;
@@ -26,6 +28,8 @@ public class Sim {
         double sumFail = 0;
         double sumBuild = 0;
         double sumStarve = 0;
+        double sumLostDay = 0;
+        int lostN = 0;
         Console.WriteLine("种子      存活 人数 最高境界   声望 死亡 叛逃 斩妖 筑基+ 冲关败 建筑 结丹日 饥饿时");
         for (int k = 0; k < seeds; k = k + 1) {
             int seed = 1000 + k * 7919;
@@ -34,7 +38,7 @@ public class Sim {
             int ticks = (int)(hours / Sect.Step);
             int mid = 0;
             for (int t = 0; t < ticks && !s.lost; t = t + 1) {
-                bot.Tick(s, Sect.Step);
+                if (!idle) { bot.Tick(s, Sect.Step); }
                 s.Tick(Sect.Step);
                 // 每年打一行进度
                 if (s.Year() - 1 > mid) {
@@ -52,7 +56,7 @@ public class Sim {
             int nb = 0;
             for (int i = 0; i < s.world.buildings.Count; i = i + 1) { if (s.world.buildings[i].built) { nb = nb + 1; } }
             bool alive = !s.lost;
-            if (alive) { survived = survived + 1; }
+            if (alive) { survived = survived + 1; } else { lostN = lostN + 1; sumLostDay = sumLostDay + s.time / 24.0; }
             if (s.won) { wonN = wonN + 1; sumWonDay = sumWonDay + s.wonTime / 24.0; }
             sumPop = sumPop + s.ActiveCount();
             sumMax = sumMax + maxLv;
@@ -83,6 +87,7 @@ public class Sim {
         Console.WriteLine("");
         Console.WriteLine("== 汇总（" + Convert.ToString(seeds) + " 个种子 × " + Convert.ToString(years) + " 年）==");
         Console.WriteLine("宗门存活率      " + Fmt.Pct(survived / ns));
+        if (lostN > 0) { Console.WriteLine("覆灭宗门平均撑过 " + Fmt.F1(sumLostDay / lostN) + " 日"); }
         Console.WriteLine("结丹（胜利）率  " + Fmt.Pct(wonN / ns) + (wonN > 0 ? "  平均第 " + Fmt.F1(sumWonDay / wonN) + " 日" : ""));
         Console.WriteLine("平均在籍弟子    " + Fmt.F1(sumPop / ns));
         Console.WriteLine("平均最高境界    " + Fmt.F1(sumMax / ns) + "（9=筑基 12=金丹）");

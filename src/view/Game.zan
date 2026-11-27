@@ -50,6 +50,7 @@ public class Game {
     int lastKills;
     int lastRaids;
     double lastStrike;
+    bool tribSeen;
     int lastLog;
     int lastDs;
 
@@ -102,7 +103,9 @@ public class Game {
         if (s.deaths > this.lastDeaths) { Sound.Lose(); }
         if (s.breakthroughs > this.lastBreaks) { Sound.Note(4 + s.breakthroughs % 8); }
         if (s.beastsKilled > this.lastKills) { Sound.Mult(); }
-        if (s.raids > this.lastRaids) { Sound.Bell(); }
+        if (s.raids > this.lastRaids) { Sound.Bell(); if (this.speed > 1) { this.speed = 1; } }
+        if (s.tribTarget >= 0 && !this.tribSeen) { this.tribSeen = true; if (this.speed > 1) { this.speed = 1; } }
+        if (s.tribTarget < 0) { this.tribSeen = false; }
         if (s.strikeT > this.lastStrike + 0.1) { Sound.Bomb(); }
         this.lastStrike = s.strikeT;
         this.lastDeaths = s.deaths;
@@ -271,6 +274,7 @@ public class Game {
         if (s.flash > 0) { G.Rect(Art.MX, Art.MY, World.W * Art.TS, World.H * Art.TS, G.A(0xFFFFFFF0, s.flash * 0.5)); }
         G.RStroke(Art.MX, Art.MY, World.W * Art.TS, World.H * Art.TS, 2, Art.Ink, 2);
         this.BuildGhost();
+        this.DrawGoal();
         this.DrawBanner();
         this.TopBar();
         this.Panel();
@@ -357,6 +361,40 @@ public class Game {
             line = line + "   于" + sel.name + "：" + (fs > 1.1 ? "相合 ×1.3" : (fs < 0.9 ? "相克 ×0.75" : "无碍")) + "  修炼 " + Fmt.F1(sel.CultRate(w, i, b != null && b.kind == Bld.Medit)) + "/时";
         }
         G.TextL(Art.MX + 4, 704, line, Art.InkMid, 13, false);
+    }
+
+    // 宗门要务：引导新手的一条主线
+    public static int GoalCount = 8;
+    public int GoalIndex(out string text) {
+        Sect s = this.s;
+        World w = s.world;
+        int maxLv = 0;
+        for (int i = 0; i < s.ds.Count; i = i + 1) { maxLv = Math.Max(maxLv, s.ds[i].level); }
+        int n = s.ActiveCount();
+        if (w.CountBuilt(Bld.Field) < 2) { text = "建两块灵田（建造→灵田，放在大殿附近），冬天前要囤够粮"; return 0; }
+        if (w.CountBuilt(Bld.Dorm) < Math.Min(n, 4)) { text = "建寝舍，睡地上的弟子会闹情绪（" + Convert.ToString(w.CountBuilt(Bld.Dorm)) + "/" + Convert.ToString(Math.Min(n, 4)) + "）"; return 1; }
+        if (w.CountBuilt(Bld.Medit) < 1) { text = "在灵气浓、五行相合处建静室（按 Q 看风水图）"; return 2; }
+        if (s.pillsMade < 1) { text = "建丹房并派一名弟子炼丹（需灵草）"; return 3; }
+        if (s.beastsKilled < 1) { text = "击退妖兽：兽潮来时按 R 鸣钟，全宗迎战"; return 4; }
+        if (maxLv < Realm.FoundStart) { text = "让一名弟子筑基（练气九层圆满后冲关，备筑基丹 +25%）"; return 5; }
+        if (s.artifactsMade < 1) { text = "建器坊炼法器：天劫减伤 30%，战力 ×1.6"; return 6; }
+        if (!s.won) { text = "结成金丹：渡劫时让至交在旁护法、备疗伤丹、坐聚灵阵上"; return 7; }
+        text = "金丹已成。宗门还能走多远？";
+        return 8;
+    }
+
+    void DrawGoal() {
+        string t;
+        int k = this.GoalIndex(out t);
+        string lab = "要务 " + Convert.ToString(Math.Min(k + 1, GoalCount)) + "/" + Convert.ToString(GoalCount);
+        double w = G.Measure(t, 13) + G.Measure(lab, 12) + 30;
+        double x = Art.MX + 8;
+        double y = Art.MY + World.H * Art.TS - 32;
+        G.RRect(x, y, w, 24, 4, 0xE0F4EEDF);
+        G.RStroke(x, y, w, 24, 4, 0x60000000, 1);
+        G.RRect(x, y, G.Measure(lab, 12) + 14, 24, 4, Art.Red);
+        G.TextL(x + 7, y + 12, lab, 0xFFF6EBDD, 12, true);
+        G.TextL(x + G.Measure(lab, 12) + 22, y + 12, t, Art.Ink, 13, false);
     }
 
     void DrawBanner() {
