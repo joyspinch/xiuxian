@@ -257,7 +257,9 @@ public class Realm {
     }
     public static double Need(int lv) {
         if (lv >= 12) { return 999999; }
-        return 20.0 * Math.Pow(1.32, lv);
+        double n = 25.0 * Math.Pow(1.45, lv);
+        if (lv >= 9) { n = n * 1.1; }
+        return n;
     }
     public static bool IsMajor(int lv) { return lv == 8 || lv == 11; }
 }

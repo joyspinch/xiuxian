@@ -65,6 +65,11 @@ public class Sim {
             sumBuild = sumBuild + nb;
             sumStarve = sumStarve + s.starvedHours * Sect.Step;
             Console.WriteLine(Convert.ToString(seed) + "  " + (alive ? "是" : "否") + "   " + Convert.ToString(s.ActiveCount()) + "   " + Realm.Name(maxLv) + "  " + Convert.ToString(s.fame) + "  " + Convert.ToString(s.deaths) + "  " + Convert.ToString(s.deserters) + "  " + Convert.ToString(s.beastsKilled) + "  " + Convert.ToString(found) + "  " + Convert.ToString(s.failedBreaks) + "  " + Convert.ToString(nb) + "  " + (s.won ? Fmt.F1(s.wonTime / 24.0) : "—") + "  " + Fmt.I(s.starvedHours * Sect.Step));
+            if (s.deathLog.Count > 0) {
+                string dl = "    死因：";
+                for (int i = 0; i < s.deathLog.Count && i < 12; i = i + 1) { dl = dl + s.deathLog[i] + "；"; }
+                Console.WriteLine(dl);
+            }
             if (k == 0) {
                 Console.WriteLine("  —— 种子 " + Convert.ToString(seed) + " 宗门大事记（最后 25 条）——");
                 int from = Math.Max(0, s.log.Count - 25);

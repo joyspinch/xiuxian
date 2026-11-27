@@ -25,7 +25,7 @@ public class Beast {
     public double hitFlash;
     public int facing = 1;
     public bool dead;
-    public string Name() { return this.kind == 0 ? "狼妖" : "熊罴精"; }
+    public string Name() { return this.kind == 0 ? "狼妖" : (this.kind == 1 ? "熊罴精" : "赤睛妖王"); }
 }
 
 public class Fmt {
@@ -89,6 +89,7 @@ public class Sect {
     public int pillsMade;
     public int artifactsMade;
     public int starvedHours;
+    public List<string> deathLog = new List<string>();
 
     public Sect(int seed) {
         this.rng = new Rng(seed);
@@ -417,6 +418,7 @@ public class Sect {
         if (!d.alive) { return; }
         d.alive = false;
         d.deathCause = cause;
+        this.deathLog.Add(cause);
         this.Release(d);
         this.deaths = this.deaths + 1;
         this.Log(d.name + "（" + Realm.Name(d.level) + "）" + cause + "。", 2);
@@ -635,8 +637,9 @@ public class Sect {
             else if (fs <= fw && fs <= fh) { order[0] = T.Rock; order[1] = fw <= fh ? T.Tree : T.Herb; order[2] = fw <= fh ? T.Herb : T.Tree; }
             else { order[0] = T.Herb; order[1] = fw <= fs ? T.Tree : T.Rock; order[2] = fw <= fs ? T.Rock : T.Tree; }
             // 存量都很足就不采
-            if (fw > 2 && fs > 2 && fh > 2) { return false; }
             for (int k = 0; k < 3; k = k + 1) {
+                double fill = order[k] == T.Tree ? fw : (order[k] == T.Rock ? fs : fh);
+                if (fill > 1.5) { continue; }
                 int t = w.FindNearest(start, World.QTile, order[k], 0, d.path, maxS);
                 if (t < 0) { continue; }
                 w.reserved.Add(t);
@@ -974,7 +977,12 @@ public class Sect {
         if (this.tribNext > 0) { return; }
         this.tribNext = 0.6;
         // 一道天雷
-        double dmg = 18 + this.rng.Unit() * 12;
+        if (d.health < 35 && this.stock[R.PillHeal] > 0) {
+            this.stock[R.PillHeal] = this.stock[R.PillHeal] - 1;
+            d.health = Math.Min(100, d.health + 45);
+            this.Log(d.name + " 雷劫中服下疗伤丹，稳住伤势。", 0);
+        }
+        double dmg = 22 + this.rng.Unit() * 12;
         if (d.artifact) { dmg = dmg * 0.7; }
         if (this.world.qi[d.Tile()] >= 2) { dmg = dmg * 0.85; }
         List<Disciple> guards = new List<Disciple>();
@@ -985,7 +993,7 @@ public class Sect {
             double dy = o.py - d.py;
             if (dx * dx + dy * dy <= 2.3 * 2.3 && guards.Count < 3) { guards.Add(o); }
         }
-        double share = dmg * 0.2;
+        double share = dmg * 0.15;
         for (int i = 0; i < guards.Count; i = i + 1) {
             guards[i].health = guards[i].health - share;
             guards[i].hitFlash = 1;
@@ -1034,8 +1042,9 @@ public class Sect {
     // ---------------- 妖兽 ----------------
     void Raid() {
         this.raids = this.raids + 1;
-        int n = 2 + (this.Year() - 1) + this.fame / 40;
+        int n = 2 + this.Day() / 10 + this.fame / 60;
         if (this.Winter()) { n = (int)(n * 1.5); }
+        if (this.Day() < 12 && n > 2) { n = 2; }
         if (n > 12) { n = 12; }
         // 出生边
         int side = this.rng.Range(4);
@@ -1050,10 +1059,12 @@ public class Sect {
             else { x = along; y = World.H - 1; }
             if (!this.world.Passable(World.Idx(x, y))) { continue; }
             Beast b = new Beast();
-            b.kind = (this.Year() >= 2 && this.rng.Chance(0.35)) ? 1 : 0;
-            b.maxHp = b.kind == 0 ? 35 : 70;
+            b.kind = (this.Day() >= 20 && this.rng.Chance(0.35)) ? 1 : 0;
+            // 冬季兽潮由一头妖王领头（第二年起）
+            if (spawned == 0 && this.Winter() && this.Year() >= 2) { b.kind = 2; }
+            b.maxHp = b.kind == 0 ? 45 : (b.kind == 1 ? 110 : 280);
             b.hp = b.maxHp;
-            b.atk = b.kind == 0 ? 7 : 11;
+            b.atk = b.kind == 0 ? 9 : (b.kind == 1 ? 14 : 22);
             b.px = x + 0.5;
             b.py = y + 0.5;
             this.beasts.Add(b);
@@ -1109,7 +1120,7 @@ public class Sect {
                 b.replan = 0.5;
                 w.PathTo(World.Idx((int)b.px, (int)b.py), tg.Tile(), b.path);
             }
-            double speed = (b.kind == 0 ? 3.6 : 2.8) * dh;
+            double speed = (b.kind == 0 ? 3.6 : (b.kind == 1 ? 2.8 : 3.2)) * dh;
             while (speed > 0 && b.path.Count > 0) {
                 int nx = b.path[0];
                 double tx = (nx % World.W) + 0.5;
@@ -1144,7 +1155,8 @@ public class Sect {
                     this.beastsKilled = this.beastsKilled + 1;
                     this.fame = this.fame + 2;
                     d.kills = d.kills + 1;
-                    this.stock[R.Food] = this.stock[R.Food] + (nb.kind == 0 ? 3 : 6);
+                    this.stock[R.Food] = this.stock[R.Food] + (nb.kind == 0 ? 3 : (nb.kind == 1 ? 6 : 15));
+                    if (nb.kind == 2) { this.fame = this.fame + 20; this.stock[R.Herb] = this.stock[R.Herb] + 10; this.Banner(d.name + " 斩杀赤睛妖王！", 1); }
                     d.AddThought("斩妖除魔", d.Has(Tr.Brave) ? 15 : 8, 48);
                     this.Log(d.name + " 斩杀一头" + nb.Name() + "。", 1);
                 }
