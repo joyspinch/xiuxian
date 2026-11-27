@@ -16,6 +16,7 @@ public class Director {
     public string dir;
     public int step;
     public int wait;
+    int fieldsBefore;
     public Director(string dir) { this.dir = dir; }
     void Shot(string n) { Snap.Window(this.dir + "/" + n + ".png"); }
     void Run(Game g, double hours) {
@@ -31,9 +32,34 @@ public class Director {
         else if (s == 2) { this.Shot("02-start"); this.Run(g, 30); g.selD = g.s.ds[0].id; this.wait = 20; }
         else if (s == 3) { this.Shot("03-day2-selected"); g.overlay = true; this.wait = 10; }
         else if (s == 4) { this.Shot("04-fengshui"); g.overlay = false; g.tab = 1; g.buildKind = Bld.Medit; g.mx = Art.SX(g.s.world.hallX + 3) + 5; g.my = Art.SY(g.s.world.hallY - 2) + 5; this.wait = 10; }
-        else if (s == 5) { this.Shot("05-build"); g.buildKind = -1; g.tab = 2; this.Run(g, 24 * 5); this.wait = 10; }
-        else if (s == 6) { this.Shot("06-day7-log"); g.tab = 0; this.wait = 2; }
+        else if (s == 5) {
+            this.Shot("05-build"); g.buildKind = -1; g.tab = 0;
+            // 模拟真实点击：建造页 → 灵田 → 地图格
+            g.mx = 1120; g.my = 70; g.clicked = true; this.wait = 2;
+        }
+        else if (s == 6) { Console.WriteLine("UI-CHECK 建造页 " + (g.tab == 1 ? "ok" : "FAIL")); g.mx = 1120; g.my = 120; g.clicked = true; this.wait = 2; }
         else if (s == 7) {
+            Console.WriteLine("UI-CHECK 选灵田 " + (g.buildKind == Bld.Field ? "ok" : "FAIL"));
+            this.fieldsBefore = g.s.world.CountAll(Bld.Field);
+            int tx = g.s.world.hallX + 3; int ty = g.s.world.hallY + 3;
+            for (int k = 0; k < 30 && !g.s.world.CanPlace(Bld.Field, tx, ty); k = k + 1) { tx = g.s.world.hallX - 4 + k % 9; ty = g.s.world.hallY + 2 + k / 9; }
+            g.mx = Art.SX(tx) + 10; g.my = Art.SY(ty) + 10; g.clicked = true; this.wait = 2;
+        }
+        else if (s == 8) {
+            Console.WriteLine("UI-CHECK 放灵田 " + (g.s.world.CountAll(Bld.Field) == this.fieldsBefore + 1 ? "ok" : "FAIL"));
+            g.buildKind = -1; g.tab = 0; g.selD = g.s.ds[1].id; this.wait = 2;
+        }
+        else if (s == 9) {
+            // 职司按钮：详情区 y0 = PY+378，按钮行 y0+146，第 5 个“修炼”
+            double w = 294 - 20;
+            g.mx = 978 + 10 + 4 * (w / 5) + 10; g.my = 52 + 378 + 146 + 12; g.clicked = true; this.wait = 2;
+        }
+        else if (s == 10) {
+            Console.WriteLine("UI-CHECK 改职司 " + (g.s.ds[1].job == Job.Cultivate ? "ok" : "FAIL"));
+            g.tab = 2; this.Run(g, 24 * 5); this.wait = 10;
+        }
+        else if (s == 11) { this.Shot("06-day7-log"); g.tab = 0; this.wait = 2; }
+        else if (s == 12) {
             // 快进到下一次兽潮
             int r = g.s.raids;
             int guard = 0;
@@ -41,9 +67,9 @@ public class Director {
             this.Run(g, 1.5);
             this.wait = 20;
         }
-        else if (s == 8) { this.Shot("07-raid"); this.Run(g, 24 * 40); this.wait = 20; }
-        else if (s == 9) { this.Shot("08-day50"); g.tab = 2; this.wait = 5; }
-        else if (s == 10) {
+        else if (s == 13) { this.Shot("07-raid"); this.Run(g, 24 * 40); this.wait = 20; }
+        else if (s == 14) { this.Shot("08-day50"); g.tab = 2; this.wait = 5; }
+        else if (s == 15) {
             this.Shot("09-day50-log");
             g.tab = 0;
             // 快进到天劫
@@ -53,13 +79,13 @@ public class Director {
             this.Run(g, 9.0);
             this.wait = 6;
         }
-        else if (s == 11) {
-            if (g.s.strikeT <= 0 && g.s.tribTarget >= 0) { this.Run(g, 0.05); this.step = 11; return false; }
+        else if (s == 16) {
+            if (g.s.strikeT <= 0 && g.s.tribTarget >= 0) { this.Run(g, 0.05); this.step = 16; return false; }
             this.Shot("10-tribulation");
             this.Run(g, 8);
             this.wait = 30;
         }
-        else if (s == 12) { this.Shot("11-after"); return true; }
+        else if (s == 17) { this.Shot("11-after"); return true; }
         return false;
     }
 }

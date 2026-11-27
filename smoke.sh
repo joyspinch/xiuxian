@@ -11,3 +11,9 @@ mkdir -p build
 if [ "${HEADLESS_ONLY:-0}" = "1" ]; then exit 0; fi
 ./build.sh >/dev/null
 XIUXIAN_MUTE=1 XIUXIAN_SMOKE=1 XIUXIAN_FRAMES="${1:-120}" ./build/xiuxian | grep XIUXIAN_SMOKE_OK
+# ③ 巡演 + 模拟点击（建造页/选建筑/放置/改职司）
+T=$(mktemp -d)
+OUT=$(XIUXIAN_MUTE=1 XIUXIAN_TOUR="$T" ./build/xiuxian | grep UI-CHECK)
+echo "$OUT"
+rm -rf "$T"
+if echo "$OUT" | grep -q FAIL; then echo "UI-CHECK FAILED"; exit 1; fi
