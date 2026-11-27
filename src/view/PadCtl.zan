@@ -1,0 +1,172 @@
+using System;
+using System.Collections.Generic;
+using Pad;
+
+namespace Xx;
+
+// 手柄操作：
+//   地图模式：十字键/左摇杆 移动选格光标 · 确认键 选择/放置 · 返回键 取消 · X 进右侧面板 · LB/RB 切面板
+//             Y 风水图 · LT/RT 减/加速 · R3 跳到下一名弟子 · Back 鸣钟 · Start 暂停菜单
+//   面板模式：十字键在按钮间移动焦点 · 确认键 按下 · 返回键 回地图 · LB/RB 切面板
+//   菜单/暂停/设置/成就：十字键 + 确认/返回
+// 所有按钮都经 ClickK 登记到 FocusNav，鼠标、键盘、手柄共用同一套按钮。
+public partial class Game {
+    public bool padPanel;          // 手柄焦点在右侧面板（否则在地图光标）
+    public int curX = -1;
+    public int curY = -1;
+    double stickAccX;
+    double stickAccY;
+    bool navOn = true;              // 当前绘制的按钮是否登记到焦点导航
+    bool padActiveFrame;
+
+    // 带焦点导航的按钮：鼠标点击或手柄/键盘确认都返回 true
+    public bool ClickK(string key, double x, double y, double w, double h) {
+        bool hit = false;
+        if (this.navOn) {
+            int id = Plat.nav.Item(key, x, y, w, h);
+            if (Plat.nav.ShowFocus(id)) {
+                G.RStroke(x - 3, y - 3, w + 6, h + 6, 5, Art.Gold, 2.5);
+            }
+            if (Plat.nav.Activated(id)) { hit = true; }
+        }
+        if (!hit && this.clicked && this.Hit(x, y, w, h)) { this.clicked = false; hit = true; }
+        if (hit) { Sound.Button(); }
+        return hit;
+    }
+
+    bool MapPadMode() { return this.state == SPlay && !this.Modal() && !this.padPanel && !this.showWin && !this.s.lost; }
+
+    // Update 里、绘制之前调用
+    public void PadFrame(double sec) {
+        Gamepad g = Plat.Pad();
+        if (Environment.GetEnvironmentVariable("XIUXIAN_PADDEBUG") == "1" && g.AnyPressed()) { Console.WriteLine("padframe pressed S=" + (g.Pressed(Btn.South) ? "1" : "0") + " conn=" + (g.connected ? "1" : "0")); }
+        this.padActiveFrame = g.connected && Plat.UsingPad();
+        if (!g.connected) { return; }
+        int ok = Plat.SwapConfirm() ? Btn.East : Btn.South;
+        int back = Plat.SwapConfirm() ? Btn.South : Btn.East;
+        if (g.Pressed(Btn.Start)) {
+            if (this.state == SPlay && !this.Modal()) { this.OpenPause(false); }
+            else { this.Escape(); }
+            return;
+        }
+        if (this.state == SPlay && !this.Modal() && !this.showWin && !this.s.lost) {
+            if (g.Pressed(Btn.LB)) { this.tab = (this.tab + 2) % 3; this.selB = -1; Plat.nav.Reset(); }
+            if (g.Pressed(Btn.RB)) { this.tab = (this.tab + 1) % 3; this.selB = -1; Plat.nav.Reset(); }
+            if (g.Pressed(Btn.LT)) { this.speed = this.speed == 4 ? 2 : (this.speed == 2 ? 1 : 0); }
+            if (g.Pressed(Btn.RT)) { this.speed = this.speed == 0 ? 1 : (this.speed == 1 ? 2 : 4); }
+            if (g.Pressed(Btn.North)) { this.overlay = !this.overlay; }
+            if (g.Pressed(Btn.Back)) { this.s.bell = !this.s.bell; Sound.Bell(); }
+        }
+        if (this.MapPadMode()) {
+            if (this.curX < 0) { this.curX = this.s.world.hallX; this.curY = this.s.world.hallY + 1; }
+            int dx = 0;
+            int dy = 0;
+            if (g.NavRepeat(Btn.Left)) { dx = -1; }
+            if (g.NavRepeat(Btn.Right)) { dx = 1; }
+            if (g.NavRepeat(Btn.Up)) { dy = -1; }
+            if (g.NavRepeat(Btn.Down)) { dy = 1; }
+            // 摇杆推满时加速滑动
+            double lx = g.LX();
+            double ly = g.LY();
+            if (Math.Abs(lx) > 0.85) { this.stickAccX = this.stickAccX + lx * sec * 14; } else { this.stickAccX = 0; }
+            if (Math.Abs(ly) > 0.85) { this.stickAccY = this.stickAccY + ly * sec * 14; } else { this.stickAccY = 0; }
+            if (this.stickAccX >= 1) { dx = 1; this.stickAccX = 0; } else if (this.stickAccX <= -1) { dx = -1; this.stickAccX = 0; }
+            if (this.stickAccY >= 1) { dy = 1; this.stickAccY = 0; } else if (this.stickAccY <= -1) { dy = -1; this.stickAccY = 0; }
+            this.curX = Math.Max(0, Math.Min(World.W - 1, this.curX + dx));
+            this.curY = Math.Max(0, Math.Min(World.H - 1, this.curY + dy));
+            if (g.Pressed(Btn.RS)) { this.NextDisciple(); }
+            if (g.Pressed(Btn.West)) { this.padPanel = true; Plat.nav.Reset(); Plat.nav.FeedDir(1); return; }
+            if (g.Pressed(ok)) { this.clicked = true; }
+            if (g.Pressed(back)) { this.rclicked = true; }
+            return;
+        }
+        // 面板 / 菜单 / 弹窗：喂焦点导航
+        if (g.NavRepeat(Btn.Up)) { Plat.nav.FeedDir(0); }
+        if (g.NavRepeat(Btn.Down)) { Plat.nav.FeedDir(1); }
+        if (g.NavRepeat(Btn.Left)) { Plat.nav.FeedDir(2); }
+        if (g.NavRepeat(Btn.Right)) { Plat.nav.FeedDir(3); }
+        if (g.Pressed(ok)) { Plat.nav.FeedConfirm(); }
+        if (g.Pressed(back)) {
+            if (this.padPanel && !this.Modal()) { this.padPanel = false; }
+            else { this.Escape(); }
+        }
+        if (this.padPanel && g.Pressed(Btn.West)) { this.padPanel = false; }
+    }
+
+    // 手柄在地图模式时，鼠标坐标由光标给出（绘制与点击都复用鼠标路径）
+    public void ApplyPadCursor() {
+        if (!this.padActiveFrame) { return; }
+        if (this.MapPadMode() && this.curX >= 0) {
+            this.mx = Art.SX(this.curX) + 10;
+            this.my = Art.SY(this.curY) + 10;
+        } else if (this.state == SPlay) {
+            this.mx = -1000;
+            this.my = -1000;
+        }
+    }
+
+    void NextDisciple() {
+        Sect s = this.s;
+        if (s.ds.Count == 0) { return; }
+        int k = 0;
+        for (int i = 0; i < s.ds.Count; i = i + 1) { if (s.ds[i].id == this.selD) { k = i + 1; } }
+        Disciple d = s.ds[k % s.ds.Count];
+        this.selD = d.id;
+        this.selB = -1;
+        this.tab = 0;
+        this.curX = d.TX();
+        this.curY = d.TY();
+    }
+
+    void DrawCursor() {
+        if (!this.padActiveFrame || !this.MapPadMode() || this.curX < 0) { return; }
+        double x = Art.SX(this.curX);
+        double y = Art.SY(this.curY);
+        double p = 0.5 + 0.5 * Math.Sin(this.clock * 6);
+        G.RStroke(x - 2, y - 2, Art.TS + 4, Art.TS + 4, 3, G.A(Art.Red, 0.6 + 0.4 * p), 2);
+        G.Rect(x - 4, y - 4, 6, 2, Art.Red); G.Rect(x - 4, y - 4, 2, 6, Art.Red);
+        G.Rect(x + Art.TS - 2, y + Art.TS + 2, 6, 2, Art.Red); G.Rect(x + Art.TS + 2, y + Art.TS - 2, 2, 6, Art.Red);
+    }
+
+    // 按键提示条
+    double Chip(double x, double y, int b, string label) {
+        string g = Plat.PadLabel(b);
+        double gw = Math.Max(20, G.Measure(g, 11) + 10);
+        G.RRect(x, y - 10, gw, 20, 10, Plat.PadColor(b));
+        G.TextC(x + gw / 2, y, g, Plat.PadTextColor(b), 11, true);
+        G.TextL(x + gw + 4, y, label, Art.InkMid, 12, false);
+        return x + gw + 10 + G.Measure(label, 12);
+    }
+
+    void DrawPadHints(double x, double y) {
+        if (!this.padActiveFrame) { return; }
+        int ok = Plat.SwapConfirm() ? Btn.East : Btn.South;
+        int back = Plat.SwapConfirm() ? Btn.South : Btn.East;
+        G.RRect(x - 4, y - 13, 300, 26, 4, 0xF0F4EEDF);
+        if (this.Modal() || this.state == SMenu) {
+            x = this.Chip(x, y, ok, Tx.T("pad.ok"));
+            x = this.Chip(x, y, back, Tx.T("pad.back"));
+            return;
+        }
+        if (this.padPanel) {
+            x = this.Chip(x, y, ok, Tx.T("pad.ok"));
+            x = this.Chip(x, y, back, Tx.T("pad.map"));
+            x = this.Chip(x, y, Btn.RB, Tx.T("pad.tabs"));
+            return;
+        }
+        x = this.Chip(x, y, ok, Tx.T("pad.select"));
+        x = this.Chip(x, y, Btn.West, Tx.T("pad.panel"));
+        x = this.Chip(x, y, Btn.RB, Tx.T("pad.tabs"));
+        x = this.Chip(x, y, Btn.North, Tx.T("pad.fengshui"));
+    }
+
+    void DrawPadHints2(double x, double y) {
+        if (!this.padActiveFrame || this.Modal() || this.padPanel || this.state != SPlay) { return; }
+        int back = Plat.SwapConfirm() ? Btn.South : Btn.East;
+        G.RRect(x - 4, y - 13, 300, 26, 4, 0xF0F4EEDF);
+        x = this.Chip(x, y, back, Tx.T("pad.cancel"));
+        x = this.Chip(x, y, Btn.RT, Tx.T("pad.speed"));
+        x = this.Chip(x, y, Btn.RS, Tx.T("pad.next"));
+        x = this.Chip(x, y, Btn.Start, Tx.T("pad.menu"));
+    }
+}

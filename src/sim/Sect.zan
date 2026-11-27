@@ -90,6 +90,11 @@ public class Sect {
     public int artifactsMade;
     public int starvedHours;
     public List<string> deathLog = new List<string>();
+    public int kingKills;
+    public int guardedTribs;
+    public bool heavenRoot;
+    public int maxPop;
+    public bool tribGuarded;
 
     public Sect(int seed) {
         this.rng = new Rng(seed);
@@ -230,6 +235,7 @@ public class Sect {
         this.recruits.RemoveAt(idx);
         d.job = Job.Gather;
         this.Join(d);
+        if (d.rootCount == 1) { this.heavenRoot = true; }
         this.Log(d.name + "（" + d.RootName() + "）拜入山门。", 1);
     }
     public void Reject(int idx) {
@@ -289,6 +295,8 @@ public class Sect {
     }
 
     void Hourly() {
+        int pop = this.ActiveCount();
+        if (pop > this.maxPop) { this.maxPop = pop; }
         for (int i = 0; i < this.ds.Count; i = i + 1) {
             Disciple d = this.ds[i];
             if (!d.Active()) { continue; }
@@ -922,6 +930,7 @@ public class Sect {
         d.act = Act.Tribulation;
         d.path.Clear();
         this.tribTarget = d.id;
+        this.tribGuarded = false;
         this.tribPrep = 8;
         this.tribStrikes = 5 + this.rng.Range(5);
         this.tribNext = 0;
@@ -1001,6 +1010,7 @@ public class Sect {
             if (guards[i].health <= 0) { this.Kill(guards[i], "为" + d.name + "护法，被天雷劈中身亡"); }
         }
         dmg = dmg - share * guards.Count;
+        if (guards.Count > 0) { this.tribGuarded = true; }
         d.health = d.health - dmg;
         d.hitFlash = 1;
         this.flash = 1;
@@ -1020,6 +1030,8 @@ public class Sect {
             d.act = Act.Idle;
             this.fame = this.fame + 60;
             this.tribs = this.tribs + 1;
+            if (this.tribGuarded) { this.guardedTribs = this.guardedTribs + 1; }
+            this.tribGuarded = false;
             d.AddThought("金丹大道", 40, 240);
             this.Log(d.name + " 渡过雷劫，凝结金丹！云墨宗名动一方。", 3);
             this.Banner(d.name + " 结成金丹！", 1);
@@ -1156,7 +1168,7 @@ public class Sect {
                     this.fame = this.fame + 2;
                     d.kills = d.kills + 1;
                     this.stock[Res.Food] = this.stock[Res.Food] + (nb.kind == 0 ? 3 : (nb.kind == 1 ? 6 : 15));
-                    if (nb.kind == 2) { this.fame = this.fame + 20; this.stock[Res.Herb] = this.stock[Res.Herb] + 10; this.Banner(d.name + " 斩杀赤睛妖王！", 1); }
+                    if (nb.kind == 2) { this.kingKills = this.kingKills + 1; this.fame = this.fame + 20; this.stock[Res.Herb] = this.stock[Res.Herb] + 10; this.Banner(d.name + " 斩杀赤睛妖王！", 1); }
                     d.AddThought("斩妖除魔", d.Has(Tr.Brave) ? 15 : 8, 48);
                     this.Log(d.name + " 斩杀一头" + nb.Name() + "。", 1);
                 }

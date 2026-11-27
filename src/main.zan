@@ -4,6 +4,8 @@ using Gui;
 using Game.Kit;
 using Game.Foundation.Gui;
 using Xx;
+using Pad;
+using Platform;
 
 public class Snap {
     [DllImport("zan_gui")]
@@ -90,17 +92,81 @@ public class Director {
     }
 }
 
+// 手柄自测：XIUXIAN_PADTEST=1 用虚拟 Xbox 手柄走一遍「开局 → 切建造页 → 进面板选灵田 → 回地图放置 → 暂停 → 设置 → 返回 → 跳弟子」
+public class PadTest {
+    int step;
+    int wait;
+    int fields;
+    int curX0;
+    public int fails;
+    void Tap(int b) { Plat.vpad.Press(0, b); }
+    void Up(int b) { Plat.vpad.Release(0, b); }
+    void Check(bool ok, string what) { Console.WriteLine("PAD-CHECK " + what + " " + (ok ? "ok" : "FAIL")); if (!ok) { this.fails = this.fails + 1; } }
+    public bool Tick(Game g) {
+        if (this.wait > 0) { this.wait = this.wait - 1; return false; }
+        Plat.vpad.ReleaseAll(0);
+        int s = this.step;
+        if (Environment.GetEnvironmentVariable("XIUXIAN_PADDEBUG") == "1") { Console.WriteLine("step " + Convert.ToString(s) + " state=" + Convert.ToString(g.state) + " focus=" + Convert.ToString(Plat.nav.focus) + " vis=" + (Plat.nav.visible ? "1" : "0") + " n=" + Convert.ToString(Plat.nav.Count()) + " pad=" + (Plat.Pad().connected ? "1" : "0")); }
+        this.step = this.step + 1;
+        this.wait = 4;
+        if (s == 0) { this.wait = 20; }
+        else if (s == 1) { this.Tap(Btn.South); }                 // 第一下只亮焦点
+        else if (s == 2) { this.Tap(Btn.South); this.wait = 10; } // 第二下按「开山立派」
+        else if (s == 3) { this.Check(g.state == Game.SPlay, "菜单确认开局"); g.speed = 0; this.Tap(Btn.RB); }
+        else if (s == 4) { this.Check(g.tab == 1, "RB 切到建造页"); this.Tap(Btn.West); }
+        else if (s == 5) { this.Check(g.padPanel, "X 进面板"); Plat.nav.SetFocusKey("b0"); }
+        else if (s == 6) { this.Tap(Btn.South); }
+        else if (s == 7) { this.Check(g.buildKind == Bld.Field, "确认键选灵田"); this.Tap(Btn.Down); }
+        else if (s == 8) { this.Tap(Btn.South); }
+        else if (s == 9) { this.Check(g.buildKind == Bld.Dorm, "十字键下移到寝舍并确认"); Plat.nav.SetFocusKey("b0"); }
+        else if (s == 10) { this.Tap(Btn.South); }
+        else if (s == 11) { this.Tap(Btn.East); }
+        else if (s == 12) { this.Check(!g.padPanel && g.buildKind == Bld.Field, "B 回地图且保留建造"); this.curX0 = g.curX; this.Tap(Btn.Right); }
+        else if (s == 13) {
+            this.Check(g.curX == this.curX0 + 1, "十字键移动光标");
+            World w = g.s.world;
+            for (int r = 2; r < 8 && !w.CanPlace(Bld.Field, g.curX, g.curY); r = r + 1) {
+                for (int k = 0; k < 16; k = k + 1) {
+                    int x = w.hallX + (k % 4) - 1 + (r - 2);
+                    int y = w.hallY + 2 + k / 4;
+                    if (w.CanPlace(Bld.Field, x, y)) { g.curX = x; g.curY = y; break; }
+                }
+            }
+            this.fields = w.CountAll(Bld.Field);
+            this.Tap(Btn.South);
+        }
+        else if (s == 14) { this.Check(g.s.world.CountAll(Bld.Field) == this.fields + 1, "确认键放置灵田"); this.Tap(Btn.East); }
+        else if (s == 15) { this.Check(g.buildKind < 0, "B 退出建造模式"); this.Tap(Btn.Start); }
+        else if (s == 16) { this.Check(g.showPause, "Start 打开暂停菜单"); Plat.nav.SetFocusKey("p1"); }
+        else if (s == 17) { this.Tap(Btn.South); }
+        else if (s == 18) { this.Check(g.showSettings, "暂停菜单进设置"); this.Tap(Btn.East); }
+        else if (s == 19) { this.Check(!g.showSettings && g.showPause, "B 关设置"); this.Tap(Btn.East); }
+        else if (s == 20) { this.Check(!g.showPause, "B 关暂停"); this.Tap(Btn.RS); }
+        else if (s == 21) { this.Check(g.selD >= 0, "R3 选中弟子"); }
+        else { Console.WriteLine(this.fails == 0 ? "XIUXIAN_PADTEST_OK" : "XIUXIAN_PADTEST_FAIL " + Convert.ToString(this.fails)); return true; }
+        return false;
+    }
+}
+
 public class Loop : IGuiHostLoop {
     Game game;
     Director director;
+    PadTest padTest;
     int smokeFrames = -1;
     int frame;
+    int updates;
+    int lastHostMx = -99999;
+    int lastHostMy = -99999;
 
     public void Start(GuiHost host) {
+        if (!Plat.Init(host)) { host.RequestStop(); return; }
         Sound.Init();
+        Plat.ApplyAudio();
         this.game = new Game();
+        this.game.LoadProfile();
         string tour = Environment.GetEnvironmentVariable("XIUXIAN_TOUR");
         if (tour != null && tour != "") { this.director = new Director(tour); }
+        if (Plat.vpad != null) { this.padTest = new PadTest(); }
         string sm = Environment.GetEnvironmentVariable("XIUXIAN_SMOKE");
         if (sm == "1") {
             string fr = Environment.GetEnvironmentVariable("XIUXIAN_FRAMES");
@@ -113,34 +179,63 @@ public class Loop : IGuiHostLoop {
 
     public void Event(GuiHost host, int kind, int code) {
         Game g = this.game;
+        if (g == null) { return; }
         if (kind == 2) {
+            Pads.NoteKeyboard();
             if (code == 0) { g.clicked = true; }
             else if (code == 1) { g.rclicked = true; }
         } else if (kind == 4) {
-            if (code == 27) { if (g.Escape()) { host.RequestStop(); } }
-            else { g.Key(code); }
+            Pads.NoteKeyboard();
+            if (Plat.rebind.Listening()) { g.RebindResult(Plat.rebind.Feed(code)); return; }
+            if (code == 27) { if (g.Escape()) { this.Quit(host); } return; }
+            if (g.Modal() || g.state == Game.SMenu) { Plat.nav.FeedKey(code); }
+            g.Key(code);
         }
     }
+
+    void Quit(GuiHost host) { this.game.SaveNow(); host.RequestStop(); }
 
     public void FixedUpdate(GuiHost host, int dt) { }
 
     public void Update(GuiHost host, int dt) {
         Game g = this.game;
-        g.mx = G.MouseX(host.MouseX());
-        g.my = G.MouseY(host.MouseY());
+        if (g == null) { return; }
+        Plat.Wait();
+        int hmx = host.MouseX();
+        int hmy = host.MouseY();
+        g.mx = G.MouseX(hmx);
+        g.my = G.MouseY(hmy);
+        if (hmx != this.lastHostMx || hmy != this.lastHostMy) {
+            if (this.lastHostMx != -99999) { Plat.nav.Mouse(g.mx, g.my); Pads.NoteKeyboard(); }
+            this.lastHostMx = hmx; this.lastHostMy = hmy;
+        }
         double sec = dt / 1000.0;
         if (sec > 0.05) { sec = 0.05; }
         if (sec <= 0) { sec = 1.0 / 60.0; }
+        Plat.Frame(sec);
+        if (Plat.QuitRequested()) { this.Quit(host); return; }
         if (this.director != null && this.director.Tick(g)) { host.RequestStop(); }
+        if (this.padTest != null && this.padTest.Tick(g)) { host.RequestStop(); }
+        g.PadFrame(sec);
+        g.ApplyPadCursor();
+        this.updates = this.updates + 1;
+        if (this.smokeFrames >= 0 && this.updates > this.smokeFrames * 10 + 600 && this.frame < this.smokeFrames) {
+            // 窗口不可见（锁屏/遮挡）时宿主不调 Render：如实报告，不假装通过
+            Console.WriteLine("XIUXIAN_SMOKE_NORENDER updates=" + Convert.ToString(this.updates) + " rendered=" + Convert.ToString(this.frame));
+            host.RequestStop();
+            return;
+        }
         if (this.smokeFrames >= 0) {
             // 冒烟：每帧额外推进 2 游戏时，覆盖完整的仿真 + 绘制路径
             g.s.Advance(2.0);
             g.bot.Tick(g.s, 2.0);
         }
         g.Update(sec);
+        if (g.quitRequested) { this.Quit(host); }
     }
 
     public void Render(GuiHost host, Canvas c, double alpha) {
+        if (this.game == null) { return; }
         G.Begin(c, host.StageWidth(), host.StageHeight());
         this.game.Draw();
         this.frame = this.frame + 1;
@@ -148,12 +243,15 @@ public class Loop : IGuiHostLoop {
             Sect s = this.game.s;
             string shot = Environment.GetEnvironmentVariable("XIUXIAN_SHOT");
             if (shot != null && shot != "") { Snap.Window(shot); }
-            Console.WriteLine("XIUXIAN_SMOKE_OK frames=" + Convert.ToString(this.frame) + " day=" + Convert.ToString(s.Day()) + " disciples=" + Convert.ToString(s.ActiveCount()) + " fame=" + Convert.ToString(s.fame) + " buildings=" + Convert.ToString(s.world.buildings.Count) + " backend=" + Canvas.Backend());
+            Console.WriteLine("XIUXIAN_SMOKE_OK frames=" + Convert.ToString(this.frame) + " day=" + Convert.ToString(s.Day()) + " disciples=" + Convert.ToString(s.ActiveCount()) + " fame=" + Convert.ToString(s.fame) + " buildings=" + Convert.ToString(s.world.buildings.Count) + " achievements=" + Convert.ToString(this.game.profile.Got()) + " backend=" + Canvas.Backend());
             host.RequestStop();
         }
     }
 
-    public void Stop(GuiHost host) { }
+    public void Stop(GuiHost host) {
+        if (this.game != null) { this.game.SaveNow(); }
+        Plat.Shutdown();
+    }
 }
 
 public class App {

@@ -1,0 +1,116 @@
+using System;
+using System.Collections.Generic;
+
+namespace Xx;
+
+// 成就：纯逻辑判定（无界面），游戏每个游戏时检查一次；Steam API 名为 ACH_0..ACH_22（见 DESIGN.md 上架清单）。
+public class Ach {
+    public const int Count = 23;
+
+    public static string Name(int id) {
+        string[] n = new string[] {
+            "开山立派", "春耕秋收", "安居", "静室问道", "初炉丹成", "器成", "聚灵成阵", "初试锋芒",
+            "斩妖三十", "屠王", "熬过寒冬", "三年之约", "练气圆满", "筑基", "三人筑基", "金丹大道",
+            "两年结丹", "护法同心", "人丁兴旺", "天灵根", "无一伤亡", "风水先生", "天谴" };
+        return id >= 0 && id < n.Length ? n[id] : "?";
+    }
+    public static string Desc(int id) {
+        string[] n = new string[] {
+            "开始一局", "收获第一茬灵田", "建成 5 间寝舍", "建成第一间静室", "炼出第一枚丹药", "炼出第一件法器",
+            "建成聚灵阵", "斩杀第一头妖兽", "一局内斩杀 30 头妖兽", "斩杀赤睛妖王", "熬过第一个冬天", "宗门撑到第四年",
+            "一名弟子练气九层", "一名弟子筑基", "同时有 3 名筑基以上的弟子", "一名弟子结成金丹",
+            "开山两年内结成金丹", "渡劫时有同门护法，且渡劫成功", "同时有 12 名弟子", "收入一名天灵根弟子",
+            "第一年结束时无人陨落", "弟子在灵气 ≥2 且五行相合的静室里修炼", "有弟子渡劫失败，身死道消" };
+        return id >= 0 && id < n.Length ? n[id] : "";
+    }
+    public static string ApiName(int id) { return "ACH_" + Convert.ToString(id); }
+
+    // 返回本次新解锁的成就（并写入 got）
+    public static List<int> Check(Sect s, bool[] got) {
+        List<int> nu = new List<int>();
+        World w = s.world;
+        int maxLv = 0;
+        int found = 0;
+        bool fs = false;
+        for (int i = 0; i < s.ds.Count; i = i + 1) {
+            Disciple d = s.ds[i];
+            if (!d.Active()) { continue; }
+            if (d.level > maxLv) { maxLv = d.level; }
+            if (d.level >= Realm.FoundStart) { found = found + 1; }
+            if (d.act == Act.Cultivate && d.path.Count == 0 && d.actTarget >= 0) {
+                Building b = w.ById(d.actTarget);
+                if (b != null && b.kind == Bld.Medit && b.x == d.TX() && b.y == d.TY()) {
+                    int t = World.Idx(b.x, b.y);
+                    if (w.qi[t] >= 2 && d.FengShui(w, t) > 1.1) { fs = true; }
+                }
+            }
+        }
+        bool trialDeath = false;
+        for (int i = 0; i < s.deathLog.Count; i = i + 1) { if (s.deathLog[i].IndexOf("渡劫失败") >= 0) { trialDeath = true; } }
+        Ach.Try(got, nu, 0, true);
+        Ach.Try(got, nu, 1, s.foodProduced > 0);
+        Ach.Try(got, nu, 2, w.CountBuilt(Bld.Dorm) >= 5);
+        Ach.Try(got, nu, 3, w.CountBuilt(Bld.Medit) >= 1);
+        Ach.Try(got, nu, 4, s.pillsMade >= 1);
+        Ach.Try(got, nu, 5, s.artifactsMade >= 1);
+        Ach.Try(got, nu, 6, w.CountBuilt(Bld.Array) >= 1);
+        Ach.Try(got, nu, 7, s.beastsKilled >= 1);
+        Ach.Try(got, nu, 8, s.beastsKilled >= 30);
+        Ach.Try(got, nu, 9, s.kingKills >= 1);
+        Ach.Try(got, nu, 10, s.Year() >= 2 && !s.lost);
+        Ach.Try(got, nu, 11, s.Year() >= 4 && !s.lost);
+        Ach.Try(got, nu, 12, maxLv >= 8);
+        Ach.Try(got, nu, 13, maxLv >= Realm.FoundStart);
+        Ach.Try(got, nu, 14, found >= 3);
+        Ach.Try(got, nu, 15, s.won);
+        Ach.Try(got, nu, 16, s.won && s.wonTime < 64 * 24);
+        Ach.Try(got, nu, 17, s.guardedTribs >= 1);
+        Ach.Try(got, nu, 18, s.ActiveCount() >= 12);
+        Ach.Try(got, nu, 19, s.heavenRoot);
+        Ach.Try(got, nu, 20, s.Year() >= 2 && s.deaths == 0);
+        Ach.Try(got, nu, 21, fs);
+        Ach.Try(got, nu, 22, trialDeath);
+        return nu;
+    }
+    static void Try(bool[] got, List<int> nu, int id, bool cond) {
+        if (cond && !got[id]) { got[id] = true; nu.Add(id); }
+    }
+}
+
+// 玩家档案：成就 + 累计统计（跨局）。纯文本，经 SafeSave 落盘。
+public class Profile {
+    public bool[] ach = new bool[Ach.Count];
+    public int games;
+    public int cores;
+    public int beasts;
+    public int bestYear;
+
+    public int Got() { int n = 0; for (int i = 0; i < Ach.Count; i = i + 1) { if (this.ach[i]) { n = n + 1; } } return n; }
+
+    public string Save() {
+        string a = "";
+        for (int i = 0; i < Ach.Count; i = i + 1) { a = a + (this.ach[i] ? "1" : "0"); }
+        return "ach=" + a + "\ngames=" + Convert.ToString(this.games) + "\ncores=" + Convert.ToString(this.cores) + "\nbeasts=" + Convert.ToString(this.beasts) + "\nbestYear=" + Convert.ToString(this.bestYear) + "\n";
+    }
+    public static Profile Load(string text) {
+        Profile p = new Profile();
+        if (text == null) { return p; }
+        List<string> ls = text.Split('\n');
+        for (int i = 0; i < ls.Count; i = i + 1) {
+            string l = ls[i];
+            int eq = l.IndexOf("=");
+            if (eq <= 0) { continue; }
+            string k = l.Substring(0, eq);
+            string v = l.Substring(eq + 1);
+            if (k == "ach") { for (int j = 0; j < v.Length && j < Ach.Count; j = j + 1) { p.ach[j] = v[j] == '1'; } }
+            else if (v != "") {
+                int n = Convert.ToInt32(v);
+                if (k == "games") { p.games = n; }
+                else if (k == "cores") { p.cores = n; }
+                else if (k == "beasts") { p.beasts = n; }
+                else if (k == "bestYear") { p.bestYear = n; }
+            }
+        }
+        return p;
+    }
+}

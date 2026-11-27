@@ -87,6 +87,40 @@ public class Smoke {
         Smoke.Check(t2.tribTarget < 0, "天劫已结束");
         Smoke.Check(t2.won || t2.deaths > 0, "天劫有结果（成丹或身死）");
 
+        // 6. 存档往返：存 → 读 → 再存，文本一致；读回后继续跑与原局一致
+        string txt = Persist.Save(s, 4242);
+        string err;
+        Sect r = Persist.Load(txt, out err);
+        Smoke.Check(r != null, "读档成功 " + err);
+        if (r != null) {
+            Smoke.Check(Persist.Save(r, 4242) == txt, "存档往返文本一致");
+            Bot k1 = new Bot();
+            Bot k2 = new Bot();
+            k1.cool = bot.cool;
+            k2.cool = bot.cool;
+            for (int t = 0; t < 2000; t = t + 1) { k1.Tick(s, Sect.Step); s.Tick(Sect.Step); k2.Tick(r, Sect.Step); r.Tick(Sect.Step); }
+            Smoke.Check(Persist.Save(r, 4242) == Persist.Save(s, 4242), "读档后继续推进与原局一致");
+        }
+        Sect bad = Persist.Load(txt.Substring(0, txt.Length / 2), out err);
+        Smoke.Check(bad == null, "截断存档被拒绝：" + err);
+
+        // 7. 成就：一年后应解锁若干；档案往返；强制渡劫身亡触发「天谴」
+        bool[] got = new bool[Ach.Count];
+        List<int> nu = Ach.Check(s, got);
+        Smoke.Check(nu.Count >= 8, "一年后解锁成就 " + Convert.ToString(nu.Count));
+        Profile pf = new Profile();
+        pf.ach = got; pf.games = 3; pf.cores = 1; pf.beasts = 42; pf.bestYear = 2;
+        Profile pf2 = Profile.Load(pf.Save());
+        Smoke.Check(pf2.Save() == pf.Save() && pf2.Got() == nu.Count, "档案往返");
+        Smoke.Check(Profile.Load(null).Got() == 0 && Profile.Load("garbage").Got() == 0, "坏档案回退为空");
+        Sect t3 = new Sect(5);
+        Disciple dd = t3.ds[0];
+        dd.level = 11; dd.qi = Realm.Need(11) - 0.01; dd.job = Job.Cultivate; dd.health = 20; dd.artifact = false;
+        for (int t = 0; t < (int)(30 / Sect.Step); t = t + 1) { t3.Tick(Sect.Step); if (t3.tribTarget >= 0) { Disciple v = t3.ById(t3.tribTarget); if (v != null) { v.health = Math.Min(v.health, 15); } } }
+        bool[] g3 = new bool[Ach.Count];
+        Ach.Check(t3, g3);
+        Smoke.Check(g3[22], "天谴成就可触发");
+
         if (Smoke.fails == 0) {
             Console.WriteLine("XIUXIAN_SMOKE_OK headless day=" + Convert.ToString(s.Day()) + " disciples=" + Convert.ToString(s.ActiveCount()) + " fame=" + Convert.ToString(s.fame) + " maxLevel=" + Realm.Name(maxLv) + " trib=" + (t2.won ? "成丹" : "陨落"));
         } else {

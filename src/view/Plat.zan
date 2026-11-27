@@ -1,0 +1,170 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using Gui;
+using Platform;
+using Steam;
+using Pad;
+
+namespace Xx;
+
+// 与公共层（common/platform · steam · input）的接缝。游戏代码只经由这里碰公共层。
+public class Plat {
+    // TODO 上架：换成 Steamworks 后台分配的 AppID。为 0 时只用 Steam.Init（开发期靠 steam_appid.txt）。
+    public const uint SteamAppId = 0u;
+    public const string Studio = "ZanGames";
+    public const string GameDir = "Yunmozong";
+
+    public static Settings settings;
+    public static KeyRebind rebind;
+    public static FrameLimiter limiter;
+    public static AchievementMap ach;
+    public static FocusNav nav;
+    public static GuiHost host;
+    public static VirtualBackend vpad;
+    public static bool automation;
+    public static bool overlayOn;          // Steam 界面打开中：游戏时间暂停
+    public static bool overlayPending;     // 刚打开：主循环据此弹出暂停菜单
+    public static string savePath;
+    public static string profilePath;
+
+    // 可重绑定的动作（顺序 = 设置界面顺序）
+    public static string[] Actions = new string[] { "pause", "speed1", "speed2", "speed3", "fengshui", "bell", "build", "tab", "auto", "mute", "fullscreen" };
+
+    static bool Has(string env) { string v = Environment.GetEnvironmentVariable(env); return v != null && v != ""; }
+
+    public static bool Init(GuiHost h) {
+        Plat.host = h;
+        AppPaths.Init(Plat.Studio, Plat.GameDir);
+        Plat.automation = Has("XIUXIAN_SMOKE") || Has("XIUXIAN_TOUR") || Has("XIUXIAN_PADTEST");
+        string dir;
+        if (Plat.automation && !Has("ZAN_DATA_DIR")) {
+            // 自动化不碰玩家的设置与存档：每次用一份干净的临时目录
+            dir = Path.Combine(Path.GetTempPath(), "xiuxian-auto");
+            if (!Directory.Exists(dir)) { Directory.CreateDirectory(dir); }
+            Plat.savePath = Path.Combine(dir, "sect.sav");
+            Plat.profilePath = Path.Combine(dir, "profile.sav");
+            SafeSave.Delete(Plat.savePath);
+            SafeSave.Delete(Plat.profilePath);
+            SafeSave.Delete(Path.Combine(dir, "settings.json"));
+            Plat.settings = new Settings(Path.Combine(dir, "settings.json"));
+        } else {
+            Plat.savePath = AppPaths.SaveFile("sect");
+            Plat.profilePath = AppPaths.SaveFile("profile");
+            Plat.settings = new Settings(AppPaths.SettingsFile());
+        }
+        Settings s = Plat.settings;
+        s.DefaultBinding("pause", Vk.Space);
+        s.DefaultBinding("speed1", Vk.Digit(1));
+        s.DefaultBinding("speed2", Vk.Digit(2));
+        s.DefaultBinding("speed3", Vk.Digit(3));
+        s.DefaultBinding("fengshui", Vk.Letter("q"));
+        s.DefaultBinding("bell", Vk.Letter("r"));
+        s.DefaultBinding("build", Vk.Letter("b"));
+        s.DefaultBinding("tab", Vk.Tab);
+        s.DefaultBinding("auto", Vk.Letter("t"));
+        s.DefaultBinding("mute", Vk.Letter("m"));
+        s.DefaultBinding("fullscreen", Vk.F11);
+        s.Load();
+        Tx.Install();
+
+        if (Plat.SteamAppId != 0u) {
+            Steam.InitOrRestart(Plat.SteamAppId);
+            if (Steam.RestartRequested) { return false; }
+        } else if (!Plat.automation) {
+            Steam.Init(0u);
+        }
+        Steam.OnOverlayChanged = (bool on) => { Plat.overlayOn = on; if (on) { Plat.overlayPending = true; } };
+        Plat.ach = AchievementMap.Sequential("ACH_", Ach.Count);
+
+        string lang = s.language;
+        if (lang != "zh" && lang != "en") {
+            string loc = Steam.Locale("");
+            lang = loc.StartsWith("en") ? "en" : "zh";
+            s.language = lang;
+        }
+        Loc.SetLanguage(lang);
+
+        Plat.rebind = new KeyRebind(s, null);
+        Plat.rebind.reserved.Add(Vk.Up); Plat.rebind.reserved.Add(Vk.Down); Plat.rebind.reserved.Add(Vk.Left); Plat.rebind.reserved.Add(Vk.Right);
+        Plat.rebind.reserved.Add(Vk.Enter);
+        Plat.limiter = new FrameLimiter(s.fpsCap);
+
+        if (Has("XIUXIAN_PADTEST")) {
+            Plat.vpad = new VirtualBackend();
+            Pads.Init(Plat.vpad);
+            Plat.vpad.Connect(0, Layout.Xbox, "Virtual Xbox Pad");
+        } else {
+            Pads.Init();
+        }
+        Pads.swapConfirm = s.GetInt("padConfirmEast", 0) == 1;
+        Plat.nav = new FocusNav();
+        Plat.nav.padEnabled = false;   // 由 Game 按模式喂入
+        if (!Plat.automation) { Display.Apply(h, s); }
+        Plat.ApplyAudio();
+        return true;
+    }
+
+    public static void ApplyAudio() {
+        Settings s = Plat.settings;
+        Sound.SetVolumes(s.master, s.music, s.sfx, s.muted);
+    }
+    public static void SetMuted(bool m) { Plat.settings.muted = m; Plat.ApplyAudio(); Plat.settings.Save(); }
+
+    public static bool IsKey(string action, int code) { return Plat.settings.Keys(action).IndexOf(code) >= 0; }
+    public static string KeyLabel(string action) {
+        List<int> k = Plat.settings.Keys(action);
+        string r = "";
+        for (int i = 0; i < k.Count; i = i + 1) { r = r + (i > 0 ? " / " : "") + KeyNames.Display(k[i]); }
+        return r == "" ? "—" : r;
+    }
+    public static void ToggleFullscreen() {
+        if (Plat.automation) { return; }
+        Plat.settings.windowMode = Display.Toggle(Plat.host);
+        Plat.settings.Save();
+    }
+
+    public static void Frame(double sec) {
+        Steam.Pump();
+        Pads.Update(sec);
+        if (!Plat.automation) { Display.Update(Plat.host); }
+    }
+    public static void Wait() { if (!Plat.automation) { Plat.limiter.Wait(); } }
+    public static bool QuitRequested() { return Steam.QuitRequested; }
+
+    // ---- 存档 ----
+    public static bool HasSave() { return SafeSave.Exists(Plat.savePath); }
+    public static bool WriteSave(string text) { return SafeSave.Write(Plat.savePath, text, Persist.Version); }
+    public static string ReadSave(out string error) {
+        SaveData d = SafeSave.Read(Plat.savePath);
+        error = d.ok ? "" : d.error;
+        return d.ok ? d.payload : null;
+    }
+    public static void DeleteSave() { SafeSave.Delete(Plat.savePath); }
+
+    // ---- 成就 ----
+    public static void Unlock(int id) { Plat.ach.Unlock(id); }
+    public static void SyncAchievements(bool[] got) { Plat.ach.SyncFrom(got); }
+    public static void GameEnded(Profile p) {
+        Steam.SetStat("games", p.games);
+        Steam.SetStat("cores", p.cores);
+        Steam.SetStat("beasts", p.beasts);
+        Steam.StoreStats();
+    }
+
+    // ---- 手柄 ----
+    public static bool SwapConfirm() { return Pads.swapConfirm; }
+    public static void SetSwapConfirm(bool v) { Pads.swapConfirm = v; }
+    public static Gamepad Pad() { return Pads.Any(); }
+    public static bool PadPressed(int b) { Gamepad g = Pads.Any(); return g.connected && g.Pressed(b); }
+    public static bool UsingPad() { return Pads.UsingPad(); }
+    public static string PadLabel(int b) { return Glyph.Label(Pads.ActiveLayout(), b); }
+    public static int PadColor(int b) { return Glyph.Color(Pads.ActiveLayout(), b); }
+    public static int PadTextColor(int b) { return Glyph.TextColor(Pads.ActiveLayout(), b); }
+
+    public static void Shutdown() {
+        if (Plat.settings != null) { Plat.settings.Save(); }
+        Steam.Shutdown();
+        Pads.Shutdown();
+    }
+}

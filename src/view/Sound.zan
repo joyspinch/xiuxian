@@ -100,7 +100,16 @@ public class Sound {
     }
     public static void StartMusic() {
         if (!Sound.ok || Sound.musicVoice != null) { return; }
-        Sound.musicVoice = Sound.music.PlayLooping(Sound.musicGain);
+        Sound.musicVoice = Sound.music.PlayLooping(Sound.musicGain * Sound.vMusic);
+    }
+    static double vMusic = 1.0;
+    public static void SetVolumes(double master, double music, double sfx, bool mute) {
+        Sound.vMusic = music;
+        Sound.sfxGain = 0.8 * sfx;
+        Sound.muted = mute || Environment.GetEnvironmentVariable("XIUXIAN_MUTE") == "1";
+        if (!Sound.ok) { return; }
+        Audio.SetVolume(Sound.muted ? 0.0 : master);
+        if (Sound.musicVoice != null) { Sound.musicVoice.SetGain(Sound.musicGain * music); }
     }
     public static bool ToggleMute() {
         Sound.muted = !Sound.muted;

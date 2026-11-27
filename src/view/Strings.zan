@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Platform;
+
+namespace Xx;
+
+// 语言包：内嵌在代码里（打包不需要额外资源文件），装进 System.Globalization.Lang，经 Platform.Loc 查表。
+// 覆盖：主菜单 / 暂停 / 设置 / 成就页 / 手柄提示 / 动作名。游戏内文本（弟子、建筑、纪事）仍为中文直写，见 DESIGN.md 上架清单。
+public class Tx {
+    static Dictionary<string, string> zh;
+    static Dictionary<string, string> en;
+    static void Add(string key, string z, string e) { Tx.zh[key] = z; Tx.en[key] = e; }
+
+    public static void Install() {
+        Tx.zh = new Dictionary<string, string>();
+        Tx.en = new Dictionary<string, string>();
+        Add("menu.new", "开山立派", "Found a Sect");
+        Add("menu.continue", "继续经营", "Continue");
+        Add("menu.ach", "成就", "Achievements");
+        Add("menu.settings", "设置", "Settings");
+        Add("menu.quit", "退出", "Quit");
+        Add("menu.sub", "水墨修仙 · 宗门经营", "Ink-wash cultivation sect sim");
+        Add("menu.goal", "目标：三年之内，让一名弟子结成金丹。", "Goal: raise a Golden Core disciple within three years.");
+        Add("menu.saveerr", "存档读取失败：", "Save could not be loaded: ");
+        Add("pause.title", "暂 停", "PAUSED");
+        Add("pause.resume", "继续", "Resume");
+        Add("pause.save", "保存并回主菜单", "Save & main menu");
+        Add("pause.quit", "保存并退出游戏", "Save & quit");
+        Add("pause.overlay", "Steam 界面已打开，游戏时间已暂停", "Steam overlay open — time paused");
+        Add("set.title", "设 置", "SETTINGS");
+        Add("set.display", "显示", "Display");
+        Add("set.mode", "显示模式", "Window mode");
+        Add("set.mode.0", "窗口", "Windowed");
+        Add("set.mode.1", "全屏（无边框）", "Fullscreen");
+        Add("set.mode.2", "独占全屏", "Exclusive");
+        Add("set.res", "窗口大小", "Window size");
+        Add("set.res.full", "全屏时跟随显示器", "Follows display");
+        Add("set.fps", "帧率上限", "Frame cap");
+        Add("set.fps.0", "跟随刷新率", "Display refresh");
+        Add("set.audio", "声音", "Audio");
+        Add("set.master", "主音量", "Master");
+        Add("set.music", "音乐", "Music");
+        Add("set.sfx", "音效", "Effects");
+        Add("set.voice", "语音（未使用）", "Voice (unused)");
+        Add("set.mute", "静音", "Mute");
+        Add("set.on", "开", "On");
+        Add("set.off", "关", "Off");
+        Add("set.lang", "语言", "Language");
+        Add("set.lang.note", "游戏内文本目前只有中文", "In-game text is Chinese only for now");
+        Add("set.keys", "按键", "Controls");
+        Add("set.rebind", "改键", "Rebind");
+        Add("set.press", "按下新按键（Esc 取消）", "Press a key (Esc to cancel)");
+        Add("set.swapped", "已与「{0}」互换", "Swapped with \"{0}\"");
+        Add("set.rejected", "这个键保留给导航", "That key is reserved");
+        Add("set.confirmBtn", "手柄确认键", "Pad confirm");
+        Add("set.confirm.0", "南键（A / ×）", "South (A / ×)");
+        Add("set.confirm.1", "东键（B / ○）", "East (B / ○)");
+        Add("set.defaults", "恢复默认", "Defaults");
+        Add("set.back", "返回", "Back");
+        Add("ach.title", "成 就", "ACHIEVEMENTS");
+        Add("ach.got", "已得 {0} / {1}", "{0} / {1} unlocked");
+        Add("ach.toast", "成就达成", "Achievement");
+        Add("act.pause", "暂停 / 继续", "Pause");
+        Add("act.speed1", "1 倍速", "Speed 1×");
+        Add("act.speed2", "2 倍速", "Speed 2×");
+        Add("act.speed3", "4 倍速", "Speed 4×");
+        Add("act.fengshui", "风水图", "Feng shui map");
+        Add("act.bell", "鸣钟御敌", "Alarm bell");
+        Add("act.build", "建造面板", "Build panel");
+        Add("act.tab", "切换面板", "Next panel");
+        Add("act.auto", "托管", "Auto-manage");
+        Add("act.mute", "静音", "Mute");
+        Add("act.fullscreen", "全屏", "Fullscreen");
+        Add("pad.select", "选择 / 放置", "Select / place");
+        Add("pad.cancel", "取消", "Cancel");
+        Add("pad.panel", "进面板", "Panel");
+        Add("pad.map", "回地图", "Map");
+        Add("pad.tabs", "切面板", "Tabs");
+        Add("pad.speed", "速度", "Speed");
+        Add("pad.fengshui", "风水", "Feng shui");
+        Add("pad.next", "下一弟子", "Next disciple");
+        Add("pad.menu", "菜单", "Menu");
+        Add("pad.bell", "鸣钟", "Bell");
+        Add("pad.ok", "确认", "OK");
+        Add("pad.back", "返回", "Back");
+        if (Lang.packs == null) { Lang.packs = new Dictionary<string, Dictionary<string, string>>(); }
+        Lang.packs["zh"] = Tx.zh;
+        Lang.packs["en"] = Tx.en;
+    }
+    public static string T(string key) { return Loc.T(key); }
+    public static string F(string key, string a) { return Loc.F(key, a); }
+    public static string F2(string key, string a, string b) { return Loc.F(key, a, b); }
+    public static bool English() { return Loc.Language() == "en"; }
+}

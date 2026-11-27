@@ -1,0 +1,235 @@
+using System;
+using System.Collections.Generic;
+
+namespace Xx;
+
+// 存档序列化：整局宗门状态 ↔ 纯文本（每行一条记录，字段用 | 分隔，小数 ×1000 存整数）。
+// 纯逻辑，不碰磁盘；落盘由界面层经 Platform.SafeSave 原子写入。
+public class Persist {
+    public const int Version = 1;
+
+    // ---------- 写 ----------
+    List<string> lines = new List<string>();
+    string cur = "";
+    void Rec(string tag) { this.Flush(); this.cur = tag; }
+    void Flush() { if (this.cur != "") { this.lines.Add(this.cur); } this.cur = ""; }
+    void I(int v) { this.cur = this.cur + "|" + Convert.ToString(v); }
+    // 小数按 IEEE 位存成高低两个 32 位整数：读回逐位一致，读档后继续推进与原局完全相同
+    void D(double v) {
+        long bits = BitConverter.DoubleToInt64Bits(v);
+        this.cur = this.cur + "|" + Convert.ToString((int)(bits >> 32)) + "|" + Convert.ToString((int)(bits & 0xFFFFFFFF));
+    }
+    void Bo(bool v) { this.cur = this.cur + (v ? "|1" : "|0"); }
+    void S(string v) { this.cur = this.cur + "|" + Persist.Clean(v); }
+    static string Clean(string s) {
+        if (s == null) { return ""; }
+        return s.Replace("|", "/").Replace("\n", " ");
+    }
+
+    // 分块拼接，避免 O(n²)
+    static string Join(List<string> xs) {
+        List<string> level = new List<string>();
+        for (int i = 0; i < xs.Count; i = i + 1) { level.Add(xs[i] + "\n"); }
+        while (level.Count > 1) {
+            List<string> next = new List<string>();
+            for (int i = 0; i < level.Count; i = i + 2) {
+                if (i + 1 < level.Count) { next.Add(level[i] + level[i + 1]); } else { next.Add(level[i]); }
+            }
+            level = next;
+        }
+        return level.Count == 0 ? "" : level[0];
+    }
+
+    public static string Save(Sect s, int seed) {
+        Persist p = new Persist();
+        p.Rec("H"); p.I(Version); p.I(seed); p.I(s.rng.state);
+        p.Rec("S");
+        p.D(s.time); p.I(s.fame); p.Bo(s.bell); p.D(s.nextRaid); p.I(s.raids); p.I(s.beastsKilled); p.I(s.deaths);
+        p.I(s.deserters); p.I(s.breakthroughs); p.I(s.failedBreaks); p.I(s.tribs); p.Bo(s.won); p.D(s.wonTime); p.Bo(s.lost);
+        p.I(s.nextId); p.I(s.lastDay); p.I(s.lastHour); p.I(s.tribTarget); p.D(s.tribPrep); p.I(s.tribStrikes); p.D(s.tribNext);
+        p.I(s.foodProduced); p.I(s.pillsMade); p.I(s.artifactsMade); p.I(s.starvedHours);
+        p.Rec("A"); p.I(s.kingKills); p.I(s.guardedTribs); p.Bo(s.heavenRoot); p.I(s.maxPop); p.Bo(s.tribGuarded);
+        p.Rec("K"); for (int r = 0; r < Res.Count; r = r + 1) { p.I(s.stock[r]); }
+        World w = s.world;
+        p.Rec("W"); p.I(w.hallX); p.I(w.hallY); p.I(w.nextBid);
+        p.Rec("T"); for (int i = 0; i < World.W * World.H; i = i + 1) { p.I(w.tile[i]); }
+        p.Rec("G"); for (int i = 0; i < World.W * World.H; i = i + 1) { p.D(w.regrow[i]); }
+        p.Rec("Q"); for (int i = 0; i < World.W * World.H; i = i + 1) { p.D(w.baseQi[i]); }
+        p.Rec("V"); for (int i = 0; i < w.reserved.Count; i = i + 1) { p.I(w.reserved[i]); }
+        for (int i = 0; i < w.buildings.Count; i = i + 1) {
+            Building b = w.buildings[i];
+            p.Rec("B"); p.I(b.id); p.I(b.kind); p.I(b.x); p.I(b.y); p.Bo(b.built); p.D(b.progress); p.I(b.user);
+            p.Bo(b.sown); p.D(b.growth); p.I(b.craft); p.D(b.craftT);
+        }
+        for (int i = 0; i < s.ds.Count; i = i + 1) { p.Disc("D", s.ds[i]); }
+        for (int i = 0; i < s.recruits.Count; i = i + 1) { p.Disc("C", s.recruits[i]); }
+        for (int i = 0; i < s.beasts.Count; i = i + 1) {
+            Beast b = s.beasts[i];
+            p.Rec("E"); p.I(b.kind); p.D(b.px); p.D(b.py); p.D(b.hp); p.D(b.maxHp); p.D(b.atk); p.D(b.cd); p.D(b.life); p.I(b.target); p.I(b.facing); p.Bo(b.dead); p.D(b.replan);
+            p.I(b.path.Count); for (int k = 0; k < b.path.Count; k = k + 1) { p.I(b.path[k]); }
+        }
+        for (int a = 0; a < Sect.MaxD; a = a + 1) {
+            for (int b = a + 1; b < Sect.MaxD; b = b + 1) {
+                double v = s.bond[a * Sect.MaxD + b];
+                if (v > 0) { p.Rec("N"); p.I(a); p.I(b); p.D(v); }
+            }
+        }
+        for (int i = 0; i < s.log.Count; i = i + 1) { p.Rec("L"); p.I(s.log[i].kind); p.D(s.log[i].time); p.S(s.log[i].text); }
+        for (int i = 0; i < s.deathLog.Count; i = i + 1) { p.Rec("X"); p.S(s.deathLog[i]); }
+        p.Rec("Z");
+        p.Flush();
+        return Persist.Join(p.lines);
+    }
+
+    void Disc(string tag, Disciple d) {
+        this.Rec(tag);
+        this.I(d.id); this.S(d.name);
+        int bits = 0;
+        for (int e = 0; e < 5; e = e + 1) { if (d.root[e]) { bits = bits | (1 << e); } }
+        this.I(bits); this.I(d.rootCount); this.I(d.mainElem); this.I(d.job); this.I(d.level);
+        this.D(d.qi); this.D(d.hunger); this.D(d.energy); this.D(d.mood); this.D(d.moodTarget); this.D(d.health);
+        this.Bo(d.artifact); this.D(d.lowMoodHours); this.D(d.pillCd); this.I(d.kills); this.D(d.daysServed);
+        this.D(d.px); this.D(d.py); this.I(d.act); this.I(d.actTarget); this.D(d.actTime); this.I(d.carry); this.I(d.carryN);
+        this.I(d.reservedTile); this.Bo(d.inBed); this.I(d.facing); this.D(d.think);
+        this.I(d.traits.Count); for (int k = 0; k < d.traits.Count; k = k + 1) { this.I(d.traits[k]); }
+        this.I(d.path.Count); for (int k = 0; k < d.path.Count; k = k + 1) { this.I(d.path[k]); }
+        for (int k = 0; k < d.thoughts.Count; k = k + 1) {
+            Thought t = d.thoughts[k];
+            if (t.hours < 0) { continue; }
+            this.Rec(tag == "D" ? "U" : "u"); this.S(t.text); this.D(t.value); this.D(t.hours);
+        }
+    }
+
+    // ---------- 读 ----------
+    List<string> f;
+    int fi;
+    public bool bad;
+    int GI() {
+        if (this.fi >= this.f.Count) { this.bad = true; return 0; }
+        string t = this.f[this.fi];
+        this.fi = this.fi + 1;
+        if (t == null || t == "") { this.bad = true; return 0; }
+        return Convert.ToInt32(t);
+    }
+    double GD() {
+        int hi = this.GI();
+        int lo = this.GI();
+        long bits = ((long)hi << 32) | ((long)(uint)lo);
+        return BitConverter.Int64BitsToDouble(bits);
+    }
+    bool GB() { return this.GI() != 0; }
+    string GS() {
+        if (this.fi >= this.f.Count) { this.bad = true; return ""; }
+        string v = this.f[this.fi];
+        this.fi = this.fi + 1;
+        return v;
+    }
+
+    public static int SeedOf(string text) {
+        List<string> ls = text.Split('\n');
+        if (ls.Count == 0) { return 0; }
+        List<string> h = ls[0].Split('|');
+        if (h.Count < 3 || h[0] != "H") { return 0; }
+        return Convert.ToInt32(h[2]);
+    }
+
+    // 读档。失败返回 null，error 给出原因。
+    public static Sect Load(string text, out string error) {
+        error = "";
+        List<string> ls = text.Split('\n');
+        if (ls.Count < 3) { error = "存档为空"; return null; }
+        List<string> h = ls[0].Split('|');
+        if (h.Count < 4 || h[0] != "H") { error = "存档头损坏"; return null; }
+        int ver = Convert.ToInt32(h[1]);
+        if (ver > Version) { error = "存档版本 " + Convert.ToString(ver) + " 比游戏新"; return null; }
+        // 迁移入口：ver < Version 时在这里补字段（目前只有 v1）
+        int seed = Convert.ToInt32(h[2]);
+        Sect s = new Sect(seed);
+        s.rng.state = Convert.ToInt32(h[3]);
+        World w = s.world;
+        w.buildings.Clear();
+        for (int i = 0; i < World.W * World.H; i = i + 1) { w.bAt[i] = -1; }
+        w.reserved.Clear();
+        s.ds.Clear(); s.recruits.Clear(); s.beasts.Clear(); s.log.Clear(); s.deathLog.Clear();
+        for (int i = 0; i < s.bond.Length; i = i + 1) { s.bond[i] = 0; }
+        Persist p = new Persist();
+        Disciple last = null;
+        Disciple lastC = null;
+        bool end = false;
+        for (int li = 1; li < ls.Count; li = li + 1) {
+            string line = ls[li];
+            if (line == "") { continue; }
+            p.f = line.Split('|');
+            p.fi = 1;
+            string tag = p.f[0];
+            if (tag == "S") {
+                s.time = p.GD(); s.fame = p.GI(); s.bell = p.GB(); s.nextRaid = p.GD(); s.raids = p.GI(); s.beastsKilled = p.GI(); s.deaths = p.GI();
+                s.deserters = p.GI(); s.breakthroughs = p.GI(); s.failedBreaks = p.GI(); s.tribs = p.GI(); s.won = p.GB(); s.wonTime = p.GD(); s.lost = p.GB();
+                s.nextId = p.GI(); s.lastDay = p.GI(); s.lastHour = p.GI(); s.tribTarget = p.GI(); s.tribPrep = p.GD(); s.tribStrikes = p.GI(); s.tribNext = p.GD();
+                s.foodProduced = p.GI(); s.pillsMade = p.GI(); s.artifactsMade = p.GI(); s.starvedHours = p.GI();
+            } else if (tag == "A") {
+                s.kingKills = p.GI(); s.guardedTribs = p.GI(); s.heavenRoot = p.GB(); s.maxPop = p.GI(); s.tribGuarded = p.GB();
+            } else if (tag == "K") {
+                for (int r = 0; r < Res.Count; r = r + 1) { s.stock[r] = p.GI(); }
+            } else if (tag == "W") {
+                w.hallX = p.GI(); w.hallY = p.GI(); w.nextBid = p.GI();
+            } else if (tag == "T") {
+                for (int i = 0; i < World.W * World.H; i = i + 1) { w.tile[i] = p.GI(); }
+            } else if (tag == "G") {
+                for (int i = 0; i < World.W * World.H; i = i + 1) { w.regrow[i] = p.GD(); }
+            } else if (tag == "Q") {
+                for (int i = 0; i < World.W * World.H; i = i + 1) { w.baseQi[i] = p.GD(); }
+            } else if (tag == "V") {
+                while (p.fi < p.f.Count) { w.reserved.Add(p.GI()); }
+            } else if (tag == "B") {
+                Building b = new Building(p.GI(), p.GI(), p.GI(), p.GI());
+                b.built = p.GB(); b.progress = p.GD(); b.user = p.GI(); b.sown = p.GB(); b.growth = p.GD(); b.craft = p.GI(); b.craftT = p.GD();
+                w.buildings.Add(b);
+                w.bAt[World.Idx(b.x, b.y)] = b.id;
+            } else if (tag == "D" || tag == "C") {
+                Disciple d = p.ReadDisc();
+                if (tag == "D") { s.ds.Add(d); last = d; } else { s.recruits.Add(d); lastC = d; }
+            } else if (tag == "U" || tag == "u") {
+                Disciple d = tag == "U" ? last : lastC;
+                if (d != null) { string tx = p.GS(); double v = p.GD(); double hr = p.GD(); d.thoughts.Add(new Thought(tx, v, hr)); }
+            } else if (tag == "E") {
+                Beast b = new Beast();
+                b.kind = p.GI(); b.px = p.GD(); b.py = p.GD(); b.hp = p.GD(); b.maxHp = p.GD(); b.atk = p.GD(); b.cd = p.GD(); b.life = p.GD();
+                b.target = p.GI(); b.facing = p.GI(); b.dead = p.GB(); b.replan = p.GD();
+                int np = p.GI(); for (int k = 0; k < np; k = k + 1) { b.path.Add(p.GI()); }
+                s.beasts.Add(b);
+            } else if (tag == "N") {
+                int a = p.GI(); int bb = p.GI(); double v = p.GD();
+                if (a >= 0 && bb >= 0 && a < Sect.MaxD && bb < Sect.MaxD) { s.bond[a * Sect.MaxD + bb] = v; s.bond[bb * Sect.MaxD + a] = v; }
+            } else if (tag == "L") {
+                int k = p.GI(); double t = p.GD(); string tx = p.GS();
+                s.log.Add(new LogLine(tx, k, t));
+            } else if (tag == "X") {
+                s.deathLog.Add(p.GS());
+            } else if (tag == "Z") {
+                end = true;
+            }
+        }
+        if (!end) { error = "存档不完整（缺结尾）"; return null; }
+        if (p.bad) { error = "存档字段缺失"; return null; }
+        w.Recompute();
+        return s;
+    }
+
+    Disciple ReadDisc() {
+        Disciple d = new Disciple(this.GI());
+        d.name = this.GS();
+        int bits = this.GI();
+        for (int e = 0; e < 5; e = e + 1) { d.root[e] = (bits & (1 << e)) != 0; }
+        d.rootCount = this.GI(); d.mainElem = this.GI(); d.job = this.GI(); d.level = this.GI();
+        d.qi = this.GD(); d.hunger = this.GD(); d.energy = this.GD(); d.mood = this.GD(); d.moodTarget = this.GD(); d.health = this.GD();
+        d.artifact = this.GB(); d.lowMoodHours = this.GD(); d.pillCd = this.GD(); d.kills = this.GI(); d.daysServed = this.GD();
+        d.px = this.GD(); d.py = this.GD(); d.act = this.GI(); d.actTarget = this.GI(); d.actTime = this.GD(); d.carry = this.GI(); d.carryN = this.GI();
+        d.reservedTile = this.GI(); d.inBed = this.GB(); d.facing = this.GI(); d.think = this.GD();
+        int nt = this.GI();
+        for (int k = 0; k < nt; k = k + 1) { d.traits.Add(this.GI()); }
+        int np = this.GI();
+        for (int k = 0; k < np; k = k + 1) { d.path.Add(this.GI()); }
+        return d;
+    }
+}

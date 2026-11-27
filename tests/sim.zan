@@ -16,6 +16,7 @@ public class Sim {
         if (idle) { Console.WriteLine("（对照组：掌门不管不问，不建造不招人）"); }
         double hours = years * 4 * Sect.DaysPerSeason * 24.0;
         int survived = 0;
+        int[] achHits = new int[Ach.Count];
         int wonN = 0;
         double sumPop = 0;
         double sumMax = 0;
@@ -37,9 +38,12 @@ public class Sim {
             Bot bot = new Bot();
             int ticks = (int)(hours / Sect.Step);
             int mid = 0;
+            bool[] got = new bool[Ach.Count];
+            int lastH = -1;
             for (int t = 0; t < ticks && !s.lost; t = t + 1) {
                 if (!idle) { bot.Tick(s, Sect.Step); }
                 s.Tick(Sect.Step);
+                if ((int)s.time != lastH) { lastH = (int)s.time; Ach.Check(s, got); }
                 // 每年打一行进度
                 if (s.Year() - 1 > mid) {
                     mid = s.Year() - 1;
@@ -55,6 +59,7 @@ public class Sim {
             }
             int nb = 0;
             for (int i = 0; i < s.world.buildings.Count; i = i + 1) { if (s.world.buildings[i].built) { nb = nb + 1; } }
+            for (int a = 0; a < Ach.Count; a = a + 1) { if (got[a]) { achHits[a] = achHits[a] + 1; } }
             bool alive = !s.lost;
             if (alive) { survived = survived + 1; } else { lostN = lostN + 1; sumLostDay = sumLostDay + s.time / 24.0; }
             if (s.won) { wonN = wonN + 1; sumWonDay = sumWonDay + s.wonTime / 24.0; }
@@ -84,6 +89,8 @@ public class Sim {
             }
         }
         double ns = seeds;
+        string achLine = "";
+        for (int a = 0; a < Ach.Count; a = a + 1) { achLine = achLine + Ach.Name(a) + " " + Fmt.Pct(achHits[a] / ns) + (a % 6 == 5 ? "\n  " : "；"); }
         Console.WriteLine("");
         Console.WriteLine("== 汇总（" + Convert.ToString(seeds) + " 个种子 × " + Convert.ToString(years) + " 年）==");
         Console.WriteLine("宗门存活率      " + Fmt.Pct(survived / ns));
@@ -98,6 +105,7 @@ public class Sim {
         Console.WriteLine("平均冲关失败    " + Fmt.F1(sumFail / ns));
         Console.WriteLine("平均建成建筑    " + Fmt.F1(sumBuild / ns));
         Console.WriteLine("平均人·饥饿时   " + Fmt.F1(sumStarve / ns));
+        Console.WriteLine("成就解锁率（自动掌门）：\n  " + achLine);
         Console.WriteLine("XIUXIAN_SIM_OK");
     }
 }

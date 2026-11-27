@@ -32,7 +32,7 @@ public class World {
     public List<Building> buildings = new List<Building>();
     public int hallX;
     public int hallY;
-    int nextBid;
+    public int nextBid;
 
     // 寻路缓冲
     int[] prev;

@@ -1,0 +1,332 @@
+using System;
+using System.Collections.Generic;
+using Platform;
+
+namespace Xx;
+
+// 暂停 / 设置 / 成就 / 存档与档案 / 成就提示。文字经 Tx（Platform.Loc）查表。
+public partial class Game {
+    public bool showPause;
+    public bool showSettings;
+    public bool showAch;
+    public bool pausedByOverlay;
+    public Profile profile = new Profile();
+    public string menuMsg = "";
+    string setMsg;
+    double setMsgT;
+    List<int> sizesW;
+    List<int> sizesH;
+    List<int> toasts = new List<int>();
+    double toastT;
+    int lastSaveDay = -1;
+    int lastHourChecked = -1;
+    int countedKills;
+    bool endCounted;
+
+    public bool Modal() { return this.showPause || this.showSettings || this.showAch; }
+
+    // ---------------- 档案与存档 ----------------
+    public void LoadProfile() {
+        SaveData d = SafeSave.Read(Plat.profilePath);
+        this.profile = Profile.Load(d.ok ? d.payload : null);
+        Plat.SyncAchievements(this.profile.ach);
+    }
+    public void SaveProfile() { SafeSave.Write(Plat.profilePath, this.profile.Save(), 1); }
+
+    public void SaveNow() {
+        if (this.state != SPlay || this.s == null) { return; }
+        if (this.s.lost) { Plat.DeleteSave(); return; }
+        Plat.WriteSave(Persist.Save(this.s, this.seed));
+    }
+
+    public bool ContinueGame() {
+        string err;
+        string txt = Plat.ReadSave(out err);
+        if (txt == null) { this.menuMsg = Tx.T("menu.saveerr") + err; return false; }
+        Sect loaded = Persist.Load(txt, out err);
+        if (loaded == null) { this.menuMsg = Tx.T("menu.saveerr") + err; return false; }
+        this.BeginSect(loaded, Persist.SeedOf(txt));
+        this.winShown = loaded.won;
+        return true;
+    }
+
+    // 每帧：成就检查、自动存档、统计
+    void Meta() {
+        Sect s = this.s;
+        int h = (int)s.time;
+        if (h != this.lastHourChecked) {
+            this.lastHourChecked = h;
+            List<int> nu = Ach.Check(s, this.profile.ach);
+            if (nu.Count > 0) {
+                for (int i = 0; i < nu.Count; i = i + 1) { Plat.Unlock(nu[i]); this.toasts.Add(nu[i]); }
+                this.SaveProfile();
+            }
+        }
+        if (s.beastsKilled > this.countedKills) { this.profile.beasts = this.profile.beasts + s.beastsKilled - this.countedKills; this.countedKills = s.beastsKilled; }
+        int day = s.Day();
+        if (day != this.lastSaveDay) {
+            if (this.lastSaveDay >= 0) { this.SaveNow(); }
+            this.lastSaveDay = day;
+            if (s.Year() > this.profile.bestYear) { this.profile.bestYear = s.Year(); this.SaveProfile(); }
+        }
+        if ((s.lost || s.won) && !this.endCounted) {
+            this.endCounted = true;
+            if (s.won) { this.profile.cores = this.profile.cores + 1; }
+            if (s.lost) { Plat.DeleteSave(); }
+            this.SaveProfile();
+            Plat.GameEnded(this.profile);
+        }
+    }
+
+    // ---------------- 暂停 / Esc ----------------
+    public void OpenPause(bool byOverlay) {
+        if (this.state != SPlay || this.showSettings) { return; }
+        this.showPause = true;
+        this.pausedByOverlay = byOverlay;
+        Plat.nav.Reset();
+    }
+
+    // Esc / 手柄 Start / 手柄返回：逐层关闭；返回 true 表示应退出程序
+    public bool Escape() {
+        if (this.showSettings) { this.CloseSettings(); return false; }
+        if (this.showAch) { this.showAch = false; Plat.nav.Reset(); return false; }
+        if (this.state == SMenu) { return true; }
+        if (this.showPause) { this.showPause = false; Plat.nav.Reset(); return false; }
+        if (this.padPanel) { this.padPanel = false; return false; }
+        if (this.buildKind >= 0) { this.buildKind = -1; return false; }
+        if (this.selD >= 0 || this.selB >= 0) { this.selD = -1; this.selB = -1; return false; }
+        this.OpenPause(false);
+        return false;
+    }
+
+    void DrawPause() {
+        this.Dim();
+        double w = 380;
+        double h = 330;
+        double x = 640 - w / 2;
+        double y = 360 - h / 2;
+        G.Shadow(x, y, w, h, 6, 20, 0x80000000);
+        G.RRect(x, y, w, h, 6, 0xFFF4EEDF);
+        G.RStroke(x, y, w, h, 6, Art.Ink, 1.5);
+        G.TextC(x + w / 2, y + 40, Tx.T("pause.title"), Art.Ink, 30, true);
+        if (this.pausedByOverlay || Plat.overlayOn) { G.TextC(x + w / 2, y + 74, Tx.T("pause.overlay"), Art.RedDark, 13, false); }
+        string[] keys = new string[] { "pause.resume", "menu.settings", "menu.ach", "pause.save", "pause.quit" };
+        for (int i = 0; i < keys.Length; i = i + 1) {
+            double by = y + 96 + i * 44;
+            bool hv = this.Hit(x + 60, by, w - 120, 36);
+            G.RRect(x + 60, by, w - 120, 36, 5, i == 0 ? Art.Red : (hv ? 0xFFE0D2B8 : 0xFFE9DEC6));
+            G.TextC(x + w / 2, by + 18, Tx.T(keys[i]), i == 0 ? 0xFFF6EBDD : Art.Ink, 16, true);
+            if (this.ClickK("p" + Convert.ToString(i), x + 60, by, w - 120, 36)) {
+                if (i == 0) { this.showPause = false; }
+                else if (i == 1) { this.OpenSettings(); }
+                else if (i == 2) { this.showAch = true; }
+                else if (i == 3) { this.SaveNow(); this.showPause = false; this.state = SMenu; }
+                else { this.SaveNow(); this.quitRequested = true; }
+                Plat.nav.Reset();
+                return;
+            }
+        }
+    }
+    public bool quitRequested;
+
+    // ---------------- 设置 ----------------
+    public void OpenSettings() {
+        this.showSettings = true;
+        this.sizesW = new List<int>();
+        this.sizesH = new List<int>();
+        List<VideoMode> ms = Display.WindowSizes(Plat.settings.monitor);
+        for (int i = 0; i < ms.Count; i = i + 1) { this.AddSize(ms[i].width, ms[i].height); }
+        this.AddSize(1280, 720); this.AddSize(1600, 900); this.AddSize(1920, 1080);
+        Plat.nav.Reset();
+    }
+    void AddSize(int w, int h) {
+        for (int i = 0; i < this.sizesW.Count; i = i + 1) { if (this.sizesW[i] == w && this.sizesH[i] == h) { return; } }
+        int k = 0;
+        while (k < this.sizesW.Count && this.sizesW[k] * this.sizesH[k] < w * h) { k = k + 1; }
+        this.sizesW.Insert(k, w);
+        this.sizesH.Insert(k, h);
+    }
+    public void CloseSettings() {
+        this.showSettings = false;
+        Plat.rebind.Cancel();
+        Plat.settings.Save();
+        Plat.nav.Reset();
+    }
+    static string Pct(double v) { return Convert.ToString((int)Math.Round(v * 100)) + "%"; }
+    static double StepVol(double v, int d) {
+        double n = Math.Round((v + d * 0.1) * 10) / 10.0;
+        if (n < 0) { n = 0; }
+        if (n > 1) { n = 1; }
+        return n;
+    }
+
+    // 一行「标签  ◀ 值 ▶」，返回 -1 / 0 / +1
+    int Stepper(string key, double x, double y, string label, string value) {
+        G.TextL(x, y + 15, label, Art.Ink, 14, false);
+        double bx = x + 170;
+        int r = 0;
+        G.RRect(bx, y, 30, 30, 4, 0xFFE0D2B8);
+        G.TextC(bx + 15, y + 15, "◀", Art.Ink, 13, true);
+        if (this.ClickK(key + "-", bx, y, 30, 30)) { r = -1; }
+        G.TextC(bx + 110, y + 15, value, Art.Ink, 14, true);
+        G.RRect(bx + 190, y, 30, 30, 4, 0xFFE0D2B8);
+        G.TextC(bx + 205, y + 15, "▶", Art.Ink, 13, true);
+        if (this.ClickK(key + "+", bx + 190, y, 30, 30)) { r = 1; }
+        return r;
+    }
+
+    void DrawSettings() {
+        this.Dim();
+        Settings s = Plat.settings;
+        double px = 140;
+        double py = 50;
+        double pw = 1000;
+        double ph = 620;
+        G.Shadow(px, py, pw, ph, 6, 20, 0x80000000);
+        G.RRect(px, py, pw, ph, 6, 0xFFF4EEDF);
+        G.RStroke(px, py, pw, ph, 6, Art.Ink, 1.5);
+        G.TextC(px + pw / 2, py + 34, Tx.T("set.title"), Art.Ink, 26, true);
+        double x = px + 40;
+        double y = py + 64;
+        // ---- 显示 ----
+        G.TextL(x, y + 10, Tx.T("set.display"), Art.RedDark, 14, true); y = y + 26;
+        int dm = this.Stepper("mode", x, y, Tx.T("set.mode"), Tx.T("set.mode." + Convert.ToString(s.windowMode)));
+        if (dm != 0) {
+            int nm = (s.windowMode + dm + 3) % 3;
+            if (nm == Display.Exclusive && !Display.ExclusiveSupported()) { nm = (nm + dm + 3) % 3; }
+            if (!Plat.automation) { s.windowMode = Display.SetMode(Plat.host, nm, s.width, s.height, s.monitor); } else { s.windowMode = nm; }
+            s.Save();
+        }
+        y = y + 38;
+        int idx = 0;
+        for (int i = 0; i < this.sizesW.Count; i = i + 1) { if (this.sizesW[i] == s.width && this.sizesH[i] == s.height) { idx = i; } }
+        string rs = s.windowMode == Display.Windowed ? Convert.ToString(this.sizesW[idx]) + "×" + Convert.ToString(this.sizesH[idx]) : Tx.T("set.res.full");
+        int dr = this.Stepper("res", x, y, Tx.T("set.res"), rs);
+        if (dr != 0 && s.windowMode == Display.Windowed) {
+            idx = (idx + dr + this.sizesW.Count) % this.sizesW.Count;
+            s.width = this.sizesW[idx]; s.height = this.sizesH[idx];
+            if (!Plat.automation) { Display.SetMode(Plat.host, Display.Windowed, s.width, s.height, s.monitor); }
+            s.Save();
+        }
+        y = y + 38;
+        int[] caps = new int[] { 0, 30, 60, 120, 144 };
+        int ci = 0;
+        for (int i = 0; i < caps.Length; i = i + 1) { if (caps[i] == s.fpsCap) { ci = i; } }
+        int df = this.Stepper("fps", x, y, Tx.T("set.fps"), s.fpsCap == 0 ? Tx.T("set.fps.0") : Convert.ToString(s.fpsCap));
+        if (df != 0) { ci = (ci + df + caps.Length) % caps.Length; s.fpsCap = caps[ci]; Plat.limiter.SetTarget(s.fpsCap); s.Save(); }
+        y = y + 50;
+        // ---- 声音 ----
+        G.TextL(x, y + 10, Tx.T("set.audio"), Art.RedDark, 14, true); y = y + 26;
+        bool ac = false;
+        int a0 = this.Stepper("vm", x, y, Tx.T("set.master"), Pct(s.master)); if (a0 != 0) { s.master = StepVol(s.master, a0); ac = true; } y = y + 38;
+        int a1 = this.Stepper("vu", x, y, Tx.T("set.music"), Pct(s.music)); if (a1 != 0) { s.music = StepVol(s.music, a1); ac = true; } y = y + 38;
+        int a2 = this.Stepper("vs", x, y, Tx.T("set.sfx"), Pct(s.sfx)); if (a2 != 0) { s.sfx = StepVol(s.sfx, a2); ac = true; } y = y + 38;
+        int a3 = this.Stepper("vv", x, y, Tx.T("set.voice"), Pct(s.voice)); if (a3 != 0) { s.voice = StepVol(s.voice, a3); ac = true; } y = y + 38;
+        int a4 = this.Stepper("mute", x, y, Tx.T("set.mute"), s.muted ? Tx.T("set.on") : Tx.T("set.off")); if (a4 != 0) { s.muted = !s.muted; ac = true; } y = y + 50;
+        if (ac) { Plat.ApplyAudio(); Sound.Button(); s.Save(); }
+        // ---- 语言 ----
+        G.TextL(x, y + 10, Tx.T("set.lang"), Art.RedDark, 14, true); y = y + 26;
+        int dl = this.Stepper("lang", x, y, Tx.T("set.lang"), Tx.English() ? "English" : "简体中文");
+        if (dl != 0) { s.language = Tx.English() ? "zh" : "en"; Loc.SetLanguage(s.language); s.Save(); }
+        if (Tx.English()) { G.TextL(x, y + 44, Tx.T("set.lang.note"), Art.InkLight, 12, false); }
+
+        // ---- 按键 ----
+        double kx = px + 520;
+        double ky = py + 64;
+        G.TextL(kx, ky + 10, Tx.T("set.keys"), Art.RedDark, 14, true); ky = ky + 26;
+        for (int i = 0; i < Plat.Actions.Length; i = i + 1) {
+            string act = Plat.Actions[i];
+            bool listening = Plat.rebind.Listening() && Plat.rebind.action == act;
+            if (i % 2 == 0) { G.RRect(kx - 8, ky - 3, 450, 36, 4, 0x14000000); }
+            G.TextL(kx, ky + 15, Tx.T("act." + act), Art.Ink, 14, false);
+            G.TextC(kx + 240, ky + 15, listening ? "…" : Plat.KeyLabel(act), listening ? Art.Red : Art.Ink, 14, true);
+            G.RRect(kx + 340, ky, 90, 30, 4, listening ? Art.Gold : Art.Jade);
+            G.TextC(kx + 385, ky + 15, Tx.T("set.rebind"), 0xFFF6EBDD, 13, true);
+            if (this.ClickK("rb" + act, kx + 340, ky, 90, 30)) {
+                if (listening) { Plat.rebind.Cancel(); } else { Plat.rebind.Begin(act, 0); this.setMsg = Tx.T("set.press"); this.setMsgT = 30; }
+            }
+            ky = ky + 37;
+        }
+        ky = ky + 6;
+        int dc = this.Stepper("conf", kx, ky, Tx.T("set.confirmBtn"), Tx.T("set.confirm." + (Plat.SwapConfirm() ? "1" : "0")));
+        if (dc != 0) { Plat.SetSwapConfirm(!Plat.SwapConfirm()); s.SetInt("padConfirmEast", Plat.SwapConfirm() ? 1 : 0); s.Save(); }
+        if (this.setMsg != null && this.setMsgT > 0) { G.TextC(kx + 220, ky + 50, this.setMsg, Art.Red, 14, true); }
+
+        // ---- 底部 ----
+        G.RRect(px + 40, py + ph - 56, 180, 40, 5, 0xFFB0A490);
+        G.TextC(px + 130, py + ph - 36, Tx.T("set.defaults"), 0xFFF6EBDD, 15, true);
+        if (this.ClickK("defaults", px + 40, py + ph - 56, 180, 40)) {
+            s.ResetAll();
+            Plat.rebind.ResetAll();
+            s.language = Tx.English() ? "en" : "zh";
+            if (!Plat.automation) { s.windowMode = Display.SetMode(Plat.host, s.windowMode, s.width, s.height, s.monitor); }
+            Plat.limiter.SetTarget(s.fpsCap);
+            Plat.ApplyAudio();
+            s.Save();
+        }
+        G.RRect(px + pw - 220, py + ph - 56, 180, 40, 5, Art.Red);
+        G.TextC(px + pw - 130, py + ph - 36, Tx.T("set.back"), 0xFFF6EBDD, 16, true);
+        if (this.ClickK("setback", px + pw - 220, py + ph - 56, 180, 40)) { this.CloseSettings(); }
+    }
+
+    public void RebindResult(int r) {
+        if (r == KeyRebind.Bound) {
+            List<string> c = Plat.rebind.conflicts;
+            this.setMsg = c.Count > 0 ? Tx.F("set.swapped", Tx.T("act." + c[0])) : null;
+            this.setMsgT = 3;
+            Sound.Button();
+        } else if (r == KeyRebind.Rejected) {
+            this.setMsg = Tx.T("set.rejected"); this.setMsgT = 2;
+        } else {
+            this.setMsg = null;
+        }
+    }
+
+    // ---------------- 成就页 ----------------
+    void DrawAch() {
+        this.Dim();
+        double px = 140;
+        double py = 50;
+        double pw = 1000;
+        double ph = 620;
+        G.Shadow(px, py, pw, ph, 6, 20, 0x80000000);
+        G.RRect(px, py, pw, ph, 6, 0xFFF4EEDF);
+        G.RStroke(px, py, pw, ph, 6, Art.Ink, 1.5);
+        G.TextC(px + pw / 2, py + 34, Tx.T("ach.title"), Art.Ink, 26, true);
+        G.TextC(px + pw / 2, py + 64, Tx.F2("ach.got", Convert.ToString(this.profile.Got()), Convert.ToString(Ach.Count)) + "    累计结丹 " + Convert.ToString(this.profile.cores) + "  斩妖 " + Convert.ToString(this.profile.beasts), Art.InkMid, 13, false);
+        for (int i = 0; i < Ach.Count; i = i + 1) {
+            int col = i % 3;
+            int row = i / 3;
+            double x = px + 30 + col * 318;
+            double y = py + 86 + row * 56;
+            bool got = this.profile.ach[i];
+            G.RRect(x, y, 306, 50, 4, got ? 0xFFF0E2C4 : 0xFFE6DFD0);
+            if (got) { Art.Seal(x + 24, y + 25, 30, Txt.First(Ach.Name(i))); }
+            else { G.RRect(x + 9, y + 10, 30, 30, 4, 0xFFC8C0B0); G.TextC(x + 24, y + 25, "?", 0xFFF4EEDF, 16, true); }
+            G.TextL(x + 48, y + 16, Ach.Name(i), got ? Art.Ink : Art.InkLight, 14, true);
+            G.TextL(x + 48, y + 36, Ach.Desc(i), got ? Art.InkMid : Art.InkLight, 11, false);
+        }
+        G.RRect(px + pw - 220, py + ph - 56, 180, 40, 5, Art.Red);
+        G.TextC(px + pw - 130, py + ph - 36, Tx.T("set.back"), 0xFFF6EBDD, 16, true);
+        if (this.ClickK("achback", px + pw - 220, py + ph - 56, 180, 40)) { this.showAch = false; Plat.nav.Reset(); }
+    }
+
+    void DrawToasts(double sec) {
+        if (this.toasts.Count == 0) { return; }
+        this.toastT = this.toastT + sec;
+        if (this.toastT > 3.5) { this.toasts.RemoveAt(0); this.toastT = 0; if (this.toasts.Count == 0) { return; } }
+        int id = this.toasts[0];
+        double a = Math.Min(1, Math.Min(this.toastT * 4, (3.5 - this.toastT) * 3));
+        double w = 280;
+        double x = 978 + 294 - w;
+        double y = 56;
+        G.Shadow(x, y, w, 56, 4, 10, G.A(0x60000000, a));
+        G.RRect(x, y, w, 56, 4, G.A(0xF8F4EEDF, a));
+        G.RStroke(x, y, w, 56, 4, G.A(Art.Gold, a), 1.5);
+        Art.Seal(x + 28, y + 28, 34, Txt.First(Ach.Name(id)));
+        G.TextL(x + 54, y + 18, Tx.T("ach.toast"), G.A(Art.RedDark, a), 11, true);
+        G.TextL(x + 54, y + 38, Ach.Name(id), G.A(Art.Ink, a), 15, true);
+    }
+
+    public void TickMenus(double dt) { if (this.setMsgT > 0) { this.setMsgT = this.setMsgT - dt; } }
+}
