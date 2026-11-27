@@ -1,0 +1,382 @@
+using System;
+using System.Collections.Generic;
+
+namespace Xx;
+
+public class Building {
+    public int id;
+    public int kind;
+    public int x;
+    public int y;
+    public bool built;
+    public double progress;      // 建造进度（时）
+    public int user = -1;        // 占用者（弟子 id）
+    public bool sown;            // 灵田
+    public double growth;        // 灵田 0..1
+    public int craft = -1;       // 丹房/器坊当前产物
+    public double craftT;
+    public Building(int id, int kind, int x, int y) { this.id = id; this.kind = kind; this.x = x; this.y = y; }
+    public bool IsStorage() { return this.built && (this.kind == B.Hall || this.kind == B.Store); }
+}
+
+// 地图：地形、灵气、风水、建筑、寻路
+public class World {
+    public const int W = 48;
+    public const int H = 32;
+    public int[] tile;
+    public double[] regrow;      // 树桩/采过的灵草 再生倒计时（时）
+    public double[] baseQi;
+    public double[] qi;
+    public int[] elem;           // 风水主五行，-1 无
+    public int[] bAt;            // 建筑 id，-1 无
+    public List<Building> buildings = new List<Building>();
+    public int hallX;
+    public int hallY;
+    int nextBid;
+
+    // 寻路缓冲
+    int[] prev;
+    int[] queue;
+    int[] seen;
+    int stamp = 1;
+
+    public World() {
+        int n = W * H;
+        this.tile = new int[n];
+        this.regrow = new double[n];
+        this.baseQi = new double[n];
+        this.qi = new double[n];
+        this.elem = new int[n];
+        this.bAt = new int[n];
+        this.prev = new int[n];
+        this.queue = new int[n];
+        this.seen = new int[n];
+        for (int i = 0; i < n; i = i + 1) { this.bAt[i] = -1; }
+    }
+
+    public static int Idx(int x, int y) { return y * W + x; }
+    public static bool In(int x, int y) { return x >= 0 && y >= 0 && x < W && y < H; }
+
+    public int Tile(int x, int y) { return this.tile[y * W + x]; }
+
+    public bool Passable(int i) {
+        int t = this.tile[i];
+        return t != T.Water && t != T.Mountain && t != T.Rock && t != T.Tree;
+    }
+
+    // ---------------- 生成 ----------------
+    static double Hash(int x, int y, int s) {
+        int h = x * 374761393 + y * 668265263 + s * 1442695041;
+        h = (h ^ (h >> 13)) * 1274126177;
+        h = h ^ (h >> 16);
+        return (double)(h & 0xFFFF) / 65535.0;
+    }
+    static double Smooth(double t) { return t * t * (3 - 2 * t); }
+    static double Noise(double x, double y, int s) {
+        int ix = (int)Math.Floor(x);
+        int iy = (int)Math.Floor(y);
+        double fx = World.Smooth(x - ix);
+        double fy = World.Smooth(y - iy);
+        double a = World.Hash(ix, iy, s);
+        double b = World.Hash(ix + 1, iy, s);
+        double c = World.Hash(ix, iy + 1, s);
+        double d = World.Hash(ix + 1, iy + 1, s);
+        return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
+    }
+    static double Fbm(double x, double y, int s) {
+        return World.Noise(x, y, s) * 0.6 + World.Noise(x * 2.1, y * 2.1, s + 7) * 0.3 + World.Noise(x * 4.3, y * 4.3, s + 13) * 0.1;
+    }
+
+    public void Generate(Rng rng) {
+        int s = rng.Range(100000);
+        // 河流：自上而下蜿蜒
+        double rx = 8 + rng.Range(W - 16);
+        int[] riverX = new int[H];
+        for (int y = 0; y < H; y = y + 1) {
+            rx = rx + (World.Noise(y * 0.15, 3.3, s + 99) - 0.5) * 2.2;
+            if (rx < 3) { rx = 3; }
+            if (rx > W - 4) { rx = W - 4; }
+            riverX[y] = (int)rx;
+        }
+        for (int y = 0; y < H; y = y + 1) {
+            for (int x = 0; x < W; x = x + 1) {
+                int i = World.Idx(x, y);
+                // 北面靠山：越靠上越高
+                double hgt = World.Fbm(x * 0.12, y * 0.12, s) + (1.0 - (double)y / H) * 0.55 - 0.25;
+                double veg = World.Fbm(x * 0.18 + 40, y * 0.18, s + 3);
+                double rock = World.Fbm(x * 0.3 + 80, y * 0.3, s + 5);
+                int t = T.Grass;
+                if (hgt > 0.78) { t = T.Mountain; }
+                else if (hgt > 0.66 && rock > 0.52) { t = T.Rock; }
+                else if (rock > 0.70) { t = T.Rock; }
+                else if (veg > 0.60) { t = T.Tree; }
+                else if (veg > 0.52 && World.Hash(x, y, s + 9) > 0.55) { t = T.Tree; }
+                else if (World.Hash(x, y, s + 11) > 0.965) { t = T.Herb; }
+                int dx = x - riverX[y];
+                if (dx < 0) { dx = -dx; }
+                if (dx <= 0 || (dx == 1 && World.Hash(x, y, s + 17) > 0.6)) { if (t != T.Mountain) { t = T.Water; } }
+                this.tile[i] = t;
+            }
+        }
+        // 灵眼：3–4 处高斯灵气
+        int eyes = 3 + rng.Range(2);
+        double[] ex = new double[eyes];
+        double[] ey = new double[eyes];
+        double[] es = new double[eyes];
+        for (int k = 0; k < eyes; k = k + 1) {
+            ex[k] = 4 + rng.Range(W - 8);
+            ey[k] = 3 + rng.Range(H - 6);
+            es[k] = 1.4 + rng.Unit() * 1.2;
+        }
+        for (int y = 0; y < H; y = y + 1) {
+            for (int x = 0; x < W; x = x + 1) {
+                double q = 0.15 + World.Fbm(x * 0.2 + 200, y * 0.2, s + 21) * 0.35;
+                for (int k = 0; k < eyes; k = k + 1) {
+                    double ddx = x - ex[k];
+                    double ddy = y - ey[k];
+                    q = q + es[k] * Math.Exp(-(ddx * ddx + ddy * ddy) / 18.0);
+                }
+                // 山根灵气
+                if (y < 8) { q = q + (8 - y) * 0.04; }
+                this.baseQi[World.Idx(x, y)] = q;
+            }
+        }
+        // 灵眼旁一定有灵草
+        for (int k = 0; k < eyes; k = k + 1) {
+            for (int j = 0; j < 4; j = j + 1) {
+                int hx = (int)ex[k] + rng.Range(5) - 2;
+                int hy = (int)ey[k] + rng.Range(5) - 2;
+                if (World.In(hx, hy) && this.tile[World.Idx(hx, hy)] == T.Grass) { this.tile[World.Idx(hx, hy)] = T.Herb; }
+            }
+        }
+        // 大殿：地图中下部离河远一点、周围空地多的格子
+        int best = -1;
+        double bestS = -999;
+        for (int y = 12; y < H - 4; y = y + 1) {
+            for (int x = 5; x < W - 5; x = x + 1) {
+                double sc = 0;
+                for (int oy = -3; oy <= 3; oy = oy + 1) {
+                    for (int ox = -3; ox <= 3; ox = ox + 1) {
+                        int t = this.tile[World.Idx(x + ox, y + oy)];
+                        if (t == T.Grass) { sc = sc + 1; }
+                        if (t == T.Water) { sc = sc - 1.5; }
+                    }
+                }
+                sc = sc - Math.Abs(x - W / 2) * 0.3 + World.Hash(x, y, s) * 2;
+                if (sc > bestS) { bestS = sc; best = World.Idx(x, y); }
+            }
+        }
+        this.hallX = best % W;
+        this.hallY = best / W;
+        for (int oy = -2; oy <= 2; oy = oy + 1) {
+            for (int ox = -2; ox <= 2; ox = ox + 1) {
+                int i = World.Idx(this.hallX + ox, this.hallY + oy);
+                if (this.tile[i] != T.Water) { this.tile[i] = T.Grass; }
+            }
+        }
+        Building h = this.Place(B.Hall, this.hallX, this.hallY);
+        h.built = true;
+        this.Recompute();
+    }
+
+    // ---------------- 建筑 ----------------
+    public bool CanPlace(int kind, int x, int y) {
+        if (!World.In(x, y)) { return false; }
+        int i = World.Idx(x, y);
+        if (this.bAt[i] >= 0) { return false; }
+        return this.tile[i] == T.Grass || this.tile[i] == T.Stump || this.tile[i] == T.Picked;
+    }
+    public Building Place(int kind, int x, int y) {
+        Building b = new Building(this.nextBid, kind, x, y);
+        this.nextBid = this.nextBid + 1;
+        this.buildings.Add(b);
+        int i = World.Idx(x, y);
+        this.bAt[i] = b.id;
+        if (this.tile[i] != T.Grass) { this.tile[i] = T.Grass; }
+        return b;
+    }
+    public Building ById(int id) {
+        for (int i = 0; i < this.buildings.Count; i = i + 1) { if (this.buildings[i].id == id) { return this.buildings[i]; } }
+        return null;
+    }
+    public Building At(int x, int y) {
+        if (!World.In(x, y)) { return null; }
+        int id = this.bAt[World.Idx(x, y)];
+        if (id < 0) { return null; }
+        return this.ById(id);
+    }
+    public void Remove(Building b) {
+        this.bAt[World.Idx(b.x, b.y)] = -1;
+        this.buildings.Remove(b);
+        this.Recompute();
+    }
+    public int CountBuilt(int kind) {
+        int n = 0;
+        for (int i = 0; i < this.buildings.Count; i = i + 1) { if (this.buildings[i].kind == kind && this.buildings[i].built) { n = n + 1; } }
+        return n;
+    }
+    public int CountAll(int kind) {
+        int n = 0;
+        for (int i = 0; i < this.buildings.Count; i = i + 1) { if (this.buildings[i].kind == kind) { n = n + 1; } }
+        return n;
+    }
+
+    // ---------------- 灵气与风水 ----------------
+    public void Recompute() {
+        for (int i = 0; i < W * H; i = i + 1) { this.qi[i] = this.baseQi[i]; }
+        for (int k = 0; k < this.buildings.Count; k = k + 1) {
+            Building b = this.buildings[k];
+            if (!b.built || b.kind != B.Array) { continue; }
+            for (int oy = -3; oy <= 3; oy = oy + 1) {
+                for (int ox = -3; ox <= 3; ox = ox + 1) {
+                    int x = b.x + ox;
+                    int y = b.y + oy;
+                    if (!World.In(x, y)) { continue; }
+                    double d = Math.Sqrt(ox * ox + oy * oy);
+                    if (d > 3.2) { continue; }
+                    this.qi[World.Idx(x, y)] = this.qi[World.Idx(x, y)] + 1.0 * (1.0 - d / 4.0);
+                }
+            }
+        }
+        int[] cnt = new int[5];
+        for (int y = 0; y < H; y = y + 1) {
+            for (int x = 0; x < W; x = x + 1) {
+                for (int e = 0; e < 5; e = e + 1) { cnt[e] = 0; }
+                for (int oy = -2; oy <= 2; oy = oy + 1) {
+                    for (int ox = -2; ox <= 2; ox = ox + 1) {
+                        int xx = x + ox;
+                        int yy = y + oy;
+                        if (!World.In(xx, yy)) { continue; }
+                        int i = World.Idx(xx, yy);
+                        int t = this.tile[i];
+                        if (t == T.Water) { cnt[2] = cnt[2] + 1; }
+                        else if (t == T.Tree || t == T.Herb) { cnt[1] = cnt[1] + 1; }
+                        else if (t == T.Mountain) { cnt[4] = cnt[4] + 1; }
+                        else if (t == T.Rock) { cnt[0] = cnt[0] + 1; }
+                        if (this.bAt[i] >= 0) {
+                            Building b = this.ById(this.bAt[i]);
+                            if (b != null && b.built) {
+                                int be = B.Element(b.kind);
+                                if (be >= 0) { cnt[be] = cnt[be] + 3; }
+                            }
+                        }
+                    }
+                }
+                int bestE = -1;
+                int bestC = 2;
+                for (int e = 0; e < 5; e = e + 1) { if (cnt[e] > bestC) { bestC = cnt[e]; bestE = e; } }
+                this.elem[World.Idx(x, y)] = bestE;
+            }
+        }
+    }
+
+    // ---------------- 寻路 ----------------
+    // 查询种类
+    public const int QTile = 0;      // 指定地形（相邻可达）
+    public const int QBuilding = 1;  // 指定建筑种类（站在上面），arg2: 0 已建成且空闲 1 未建成蓝图 2 已建成（不管占用）
+    public const int QIndex = 2;     // 指定格子（站上或相邻）
+
+    // 从 start 出发 BFS，找最近目标。返回目标格索引（-1 找不到），path 填走到的落脚格路径（不含起点）。
+    public int FindNearest(int start, int q, int arg, int arg2, List<int> path, int maxSteps) {
+        this.stamp = this.stamp + 1;
+        int head = 0;
+        int tail = 0;
+        this.queue[tail] = start; tail = tail + 1;
+        this.seen[start] = this.stamp;
+        this.prev[start] = -1;
+        int found = -1;
+        int stand = -1;
+        while (head < tail) {
+            int p = this.queue[head]; head = head + 1;
+            if (this.MatchOn(p, q, arg, arg2)) { found = p; stand = p; break; }
+            if (q != QBuilding) {
+                int adj = this.MatchAdj(p, q, arg);
+                if (adj >= 0) { found = adj; stand = p; break; }
+            }
+            if (head > maxSteps) { break; }
+            int px = p % W;
+            int py = p / W;
+            for (int d = 0; d < 4; d = d + 1) {
+                int nx = px + (d == 0 ? 1 : (d == 1 ? -1 : 0));
+                int ny = py + (d == 2 ? 1 : (d == 3 ? -1 : 0));
+                if (!World.In(nx, ny)) { continue; }
+                int ni = World.Idx(nx, ny);
+                if (this.seen[ni] == this.stamp) { continue; }
+                if (!this.Passable(ni)) { continue; }
+                this.seen[ni] = this.stamp;
+                this.prev[ni] = p;
+                this.queue[tail] = ni; tail = tail + 1;
+            }
+        }
+        if (found < 0) { return -1; }
+        if (path != null) {
+            path.Clear();
+            int c = stand;
+            while (c >= 0 && c != start) { path.Insert(0, c); c = this.prev[c]; }
+        }
+        return found;
+    }
+
+    bool MatchOn(int p, int q, int arg, int arg2) {
+        if (q == QIndex) { return p == arg; }
+        if (q == QBuilding) {
+            int id = this.bAt[p];
+            if (id < 0) { return false; }
+            Building b = this.ById(id);
+            if (b == null) { return false; }
+            if (arg >= 0 && b.kind != arg) {
+                // 库房与大殿都能当存储
+                if (!(arg == B.Store && b.kind == B.Hall)) { return false; }
+            }
+            if (arg2 == 0) { return b.built && b.user < 0; }
+            if (arg2 == 1) { return !b.built && b.user < 0; }
+            return b.built;
+        }
+        if (q == QTile) { return this.tile[p] == arg && this.Passable(p) && !this.reserved.Contains(p); }
+        return false;
+    }
+    int MatchAdj(int p, int q, int arg) {
+        int px = p % W;
+        int py = p / W;
+        for (int d = 0; d < 4; d = d + 1) {
+            int nx = px + (d == 0 ? 1 : (d == 1 ? -1 : 0));
+            int ny = py + (d == 2 ? 1 : (d == 3 ? -1 : 0));
+            if (!World.In(nx, ny)) { continue; }
+            int ni = World.Idx(nx, ny);
+            if (q == QIndex && ni == arg) { return ni; }
+            if (q == QTile && this.tile[ni] == arg && !this.reserved.Contains(ni)) { return ni; }
+        }
+        return -1;
+    }
+
+    // 被弟子占定的采集目标，防止多人抢同一棵树
+    public List<int> reserved = new List<int>();
+
+    // 简单路径：到指定格（站上或相邻）
+    public bool PathTo(int start, int target, List<int> path) {
+        if (start == target) { path.Clear(); return true; }
+        return this.FindNearest(start, QIndex, target, 0, path, W * H) >= 0;
+    }
+
+    // ---------------- 再生 ----------------
+    public void Tick(double dh, bool winter) {
+        bool changed = false;
+        for (int i = 0; i < W * H; i = i + 1) {
+            int t = this.tile[i];
+            if (t == T.Stump || t == T.Picked) {
+                this.regrow[i] = this.regrow[i] - dh * (winter ? 0.3 : 1.0);
+                if (this.regrow[i] <= 0) {
+                    if (this.bAt[i] < 0) { this.tile[i] = t == T.Stump ? T.Tree : T.Herb; changed = true; }
+                }
+            }
+        }
+        for (int k = 0; k < this.buildings.Count; k = k + 1) {
+            Building b = this.buildings[k];
+            if (b.kind == B.Field && b.built && b.sown && !winter) {
+                b.growth = b.growth + dh / 72.0;
+                if (b.growth > 1) { b.growth = 1; }
+            }
+        }
+        if (changed) { this.Recompute(); }
+    }
+}

@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+
+namespace Xx;
+
+// 自动掌门：仿真脚本与自动驾驶用的简单策略。也可在游戏里按 F2 托管。
+public class Bot {
+    public double cool;
+
+    public void Tick(Sect s, double dh) {
+        this.cool = this.cool - dh;
+        if (this.cool > 0) { return; }
+        this.cool = 1.0;
+        int n = s.ActiveCount();
+        // 招新
+        while (s.recruits.Count > 0) {
+            Disciple r = s.recruits[0];
+            bool want = n < 14 && s.stock[R.Food] >= 6 * (n + 1) && r.rootCount <= 4;
+            if (want) { s.Accept(0); n = n + 1; } else { s.Reject(0); }
+        }
+        s.bell = s.beasts.Count > 0;
+        this.Plan(s, n);
+        this.Jobs(s, n);
+    }
+
+    int Unbuilt(Sect s) {
+        int k = 0;
+        for (int i = 0; i < s.world.buildings.Count; i = i + 1) { if (!s.world.buildings[i].built) { k = k + 1; } }
+        return k;
+    }
+
+    void Plan(Sect s, int n) {
+        if (this.Unbuilt(s) >= 2) { return; }
+        World w = s.world;
+        int fields = w.CountAll(B.Field);
+        int dorms = w.CountAll(B.Dorm);
+        int medits = w.CountAll(B.Medit);
+        if (fields < (n + 1) / 2 + 1) { this.PlaceNear(s, B.Field, 3, 7); return; }
+        if (dorms < Math.Min(n, 3)) { this.PlaceNear(s, B.Dorm, 1, 4); return; }
+        if (medits < 1) { this.PlaceMedit(s); return; }
+        if (w.CountAll(B.Alchemy) < 1 && s.Day() >= 2) { this.PlaceNear(s, B.Alchemy, 2, 5); return; }
+        if (dorms < n) { this.PlaceNear(s, B.Dorm, 1, 5); return; }
+        if (w.CountAll(B.Forge) < 1 && s.Day() >= 5) { this.PlaceNear(s, B.Forge, 2, 6); return; }
+        if (medits < (n + 1) / 2) { this.PlaceMedit(s); return; }
+        if (w.CountAll(B.Array) < 1 && medits >= 2) { this.PlaceArray(s); return; }
+    }
+
+    // 在大殿附近 [rMin, rMax] 曼哈顿距离内找一块可建地
+    bool PlaceNear(Sect s, int kind, int rMin, int rMax) {
+        if (!s.CanAfford(kind)) { return false; }
+        World w = s.world;
+        for (int r = rMin; r <= rMax; r = r + 1) {
+            for (int k = 0; k < 40; k = k + 1) {
+                int ox = s.rng.Range(2 * r + 1) - r;
+                int oy = s.rng.Range(2 * r + 1) - r;
+                int x = w.hallX + ox;
+                int y = w.hallY + oy;
+                if (!World.In(x, y) || !w.CanPlace(kind, x, y)) { continue; }
+                // 不堵死大殿四邻
+                if (Math.Abs(ox) + Math.Abs(oy) <= 1) { continue; }
+                if (s.Order(kind, x, y) != null) { return true; }
+            }
+        }
+        return false;
+    }
+
+    // 静室：大殿 12 格内灵气最高、且对修炼弟子风水最合的空地
+    bool PlaceMedit(Sect s) {
+        if (!s.CanAfford(B.Medit)) { return false; }
+        World w = s.world;
+        Disciple best = null;
+        for (int i = 0; i < s.ds.Count; i = i + 1) {
+            Disciple d = s.ds[i];
+            if (!d.Active()) { continue; }
+            if (best == null || d.RootMult() > best.RootMult()) { best = d; }
+        }
+        int bx = -1;
+        int by = -1;
+        double bv = -1;
+        for (int y = w.hallY - 12; y <= w.hallY + 12; y = y + 1) {
+            for (int x = w.hallX - 12; x <= w.hallX + 12; x = x + 1) {
+                if (!World.In(x, y) || !w.CanPlace(B.Medit, x, y)) { continue; }
+                int i = World.Idx(x, y);
+                double v = (0.5 + w.qi[i]) * (best != null ? best.FengShui(w, i) : 1.0) - (Math.Abs(x - w.hallX) + Math.Abs(y - w.hallY)) * 0.02;
+                List<int> tmp = new List<int>();
+                if (v > bv && w.PathTo(World.Idx(w.hallX, w.hallY + 1), i, tmp)) { bv = v; bx = x; by = y; }
+            }
+        }
+        if (bx < 0) { return false; }
+        return s.Order(B.Medit, bx, by) != null;
+    }
+
+    bool PlaceArray(Sect s) {
+        if (!s.CanAfford(B.Array)) { return false; }
+        World w = s.world;
+        // 放在静室群中心附近
+        double cx = 0;
+        double cy = 0;
+        int c = 0;
+        for (int i = 0; i < w.buildings.Count; i = i + 1) {
+            Building b = w.buildings[i];
+            if (b.kind == B.Medit) { cx = cx + b.x; cy = cy + b.y; c = c + 1; }
+        }
+        if (c == 0) { return false; }
+        int tx = (int)Math.Round(cx / c);
+        int ty = (int)Math.Round(cy / c);
+        for (int r = 0; r <= 3; r = r + 1) {
+            for (int oy = -r; oy <= r; oy = oy + 1) {
+                for (int ox = -r; ox <= r; ox = ox + 1) {
+                    if (w.CanPlace(B.Array, tx + ox, ty + oy)) { return s.Order(B.Array, tx + ox, ty + oy) != null; }
+                }
+            }
+        }
+        return false;
+    }
+
+    void Jobs(Sect s, int n) {
+        World w = s.world;
+        List<Disciple> pool = new List<Disciple>();
+        for (int i = 0; i < s.ds.Count; i = i + 1) { if (s.ds[i].Active()) { pool.Add(s.ds[i]); } }
+        // 资质从差到好排序：差的去干活，好的去修炼
+        for (int i = 0; i < pool.Count; i = i + 1) {
+            for (int j = i + 1; j < pool.Count; j = j + 1) {
+                if (pool[j].RootMult() < pool[i].RootMult()) { Disciple t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+            }
+        }
+        int k = 0;
+        int gatherers = Math.Max(2, (n * 45 + 99) / 100);
+        bool needBuild = this.Unbuilt(s) > 0;
+        if (needBuild && k < pool.Count) { this.Set(pool[k], J.Build); k = k + 1; }
+        if (w.CountBuilt(B.Alchemy) > 0 && s.stock[R.Herb] >= 3 && k < pool.Count && n >= 4) {
+            // 优先丹痴
+            int pick = k;
+            for (int i = k; i < pool.Count; i = i + 1) { if (pool[i].Has(Tr.Alchemist)) { pick = i; break; } }
+            Disciple t = pool[k]; pool[k] = pool[pick]; pool[pick] = t;
+            this.Set(pool[k], J.Alchemy); k = k + 1;
+        }
+        if (w.CountBuilt(B.Forge) > 0 && s.stock[R.Stone] >= 5 && k < pool.Count && n >= 6) { this.Set(pool[k], J.Forge); k = k + 1; }
+        for (int g = 0; g < gatherers && k < pool.Count; g = g + 1) { this.Set(pool[k], J.Gather); k = k + 1; }
+        while (k < pool.Count) { this.Set(pool[k], J.Cultivate); k = k + 1; }
+    }
+
+    void Set(Disciple d, int job) { d.job = job; }
+}

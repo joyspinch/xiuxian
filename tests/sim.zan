@@ -1,0 +1,93 @@
+using System;
+using System.Collections.Generic;
+using Xx;
+
+// 自动仿真：自动掌门经营 N 个种子各若干年，统计宗门存活与发展指标。
+// 用法：./sim.sh [种子数] [年数]
+public class Sim {
+    public static void Main(string[] args) {
+        int seeds = 12;
+        int years = 3;
+        string a1 = Environment.GetEnvironmentVariable("XX_SIM_SEEDS");
+        string a2 = Environment.GetEnvironmentVariable("XX_SIM_YEARS");
+        if (a1 != null && a1 != "") { seeds = Convert.ToInt32(a1); }
+        if (a2 != null && a2 != "") { years = Convert.ToInt32(a2); }
+        double hours = years * 4 * Sect.DaysPerSeason * 24.0;
+        int survived = 0;
+        int wonN = 0;
+        double sumPop = 0;
+        double sumMax = 0;
+        double sumFame = 0;
+        double sumDeaths = 0;
+        double sumDesert = 0;
+        double sumKills = 0;
+        double sumWonDay = 0;
+        double sumFound = 0;
+        double sumFail = 0;
+        double sumBuild = 0;
+        double sumStarve = 0;
+        Console.WriteLine("种子      存活 人数 最高境界   声望 死亡 叛逃 斩妖 筑基+ 冲关败 建筑 结丹日 饥饿时");
+        for (int k = 0; k < seeds; k = k + 1) {
+            int seed = 1000 + k * 7919;
+            Sect s = new Sect(seed);
+            Bot bot = new Bot();
+            int ticks = (int)(hours / Sect.Step);
+            int mid = 0;
+            for (int t = 0; t < ticks && !s.lost; t = t + 1) {
+                bot.Tick(s, Sect.Step);
+                s.Tick(Sect.Step);
+                // 每年打一行进度
+                if (s.Year() - 1 > mid) {
+                    mid = s.Year() - 1;
+                    Console.WriteLine("    [" + Convert.ToString(seed) + " 第" + Convert.ToString(mid) + "年末] 人数 " + Convert.ToString(s.ActiveCount()) + " 粮 " + Convert.ToString(s.stock[R.Food]) + " 木 " + Convert.ToString(s.stock[R.Wood]) + " 石 " + Convert.ToString(s.stock[R.Stone]) + " 草 " + Convert.ToString(s.stock[R.Herb]) + " 丹 " + Convert.ToString(s.pillsMade) + " 器 " + Convert.ToString(s.artifactsMade) + " 兽潮 " + Convert.ToString(s.raids));
+                }
+            }
+            int maxLv = 0;
+            int found = 0;
+            for (int i = 0; i < s.ds.Count; i = i + 1) {
+                if (!s.ds[i].Active()) { continue; }
+                if (s.ds[i].level > maxLv) { maxLv = s.ds[i].level; }
+                if (s.ds[i].level >= Realm.FoundStart) { found = found + 1; }
+            }
+            int nb = 0;
+            for (int i = 0; i < s.world.buildings.Count; i = i + 1) { if (s.world.buildings[i].built) { nb = nb + 1; } }
+            bool alive = !s.lost;
+            if (alive) { survived = survived + 1; }
+            if (s.won) { wonN = wonN + 1; sumWonDay = sumWonDay + s.wonTime / 24.0; }
+            sumPop = sumPop + s.ActiveCount();
+            sumMax = sumMax + maxLv;
+            sumFame = sumFame + s.fame;
+            sumDeaths = sumDeaths + s.deaths;
+            sumDesert = sumDesert + s.deserters;
+            sumKills = sumKills + s.beastsKilled;
+            sumFound = sumFound + found;
+            sumFail = sumFail + s.failedBreaks;
+            sumBuild = sumBuild + nb;
+            sumStarve = sumStarve + s.starvedHours * Sect.Step;
+            Console.WriteLine(Convert.ToString(seed) + "  " + (alive ? "是" : "否") + "   " + Convert.ToString(s.ActiveCount()) + "   " + Realm.Name(maxLv) + "  " + Convert.ToString(s.fame) + "  " + Convert.ToString(s.deaths) + "  " + Convert.ToString(s.deserters) + "  " + Convert.ToString(s.beastsKilled) + "  " + Convert.ToString(found) + "  " + Convert.ToString(s.failedBreaks) + "  " + Convert.ToString(nb) + "  " + (s.won ? Fmt.F1(s.wonTime / 24.0) : "—") + "  " + Fmt.I(s.starvedHours * Sect.Step));
+            if (k == 0) {
+                Console.WriteLine("  —— 种子 " + Convert.ToString(seed) + " 宗门大事记（最后 25 条）——");
+                int from = Math.Max(0, s.log.Count - 25);
+                for (int i = from; i < s.log.Count; i = i + 1) {
+                    double tt = s.log[i].time;
+                    Console.WriteLine("    第" + Convert.ToString((int)(tt / 24)) + "日 " + s.log[i].text);
+                }
+            }
+        }
+        double ns = seeds;
+        Console.WriteLine("");
+        Console.WriteLine("== 汇总（" + Convert.ToString(seeds) + " 个种子 × " + Convert.ToString(years) + " 年）==");
+        Console.WriteLine("宗门存活率      " + Fmt.Pct(survived / ns));
+        Console.WriteLine("结丹（胜利）率  " + Fmt.Pct(wonN / ns) + (wonN > 0 ? "  平均第 " + Fmt.F1(sumWonDay / wonN) + " 日" : ""));
+        Console.WriteLine("平均在籍弟子    " + Fmt.F1(sumPop / ns));
+        Console.WriteLine("平均最高境界    " + Fmt.F1(sumMax / ns) + "（9=筑基 12=金丹）");
+        Console.WriteLine("平均筑基以上人数 " + Fmt.F1(sumFound / ns));
+        Console.WriteLine("平均声望        " + Fmt.F1(sumFame / ns));
+        Console.WriteLine("平均死亡/叛逃   " + Fmt.F1(sumDeaths / ns) + " / " + Fmt.F1(sumDesert / ns));
+        Console.WriteLine("平均斩妖        " + Fmt.F1(sumKills / ns));
+        Console.WriteLine("平均冲关失败    " + Fmt.F1(sumFail / ns));
+        Console.WriteLine("平均建成建筑    " + Fmt.F1(sumBuild / ns));
+        Console.WriteLine("平均人·饥饿时   " + Fmt.F1(sumStarve / ns));
+        Console.WriteLine("XIUXIAN_SIM_OK");
+    }
+}
