@@ -99,12 +99,13 @@ public class PadTest {
     int fields;
     int curX0;
     public int fails;
-    void Tap(int b) { Plat.vpad.Press(0, b); }
+    bool held;
+    void Tap(int b) { Plat.vpad.Press(0, b); this.held = true; }
     void Up(int b) { Plat.vpad.Release(0, b); }
     void Check(bool ok, string what) { Console.WriteLine("PAD-CHECK " + what + " " + (ok ? "ok" : "FAIL")); if (!ok) { this.fails = this.fails + 1; } }
     public bool Tick(Game g) {
         if (this.wait > 0) { this.wait = this.wait - 1; return false; }
-        Plat.vpad.ReleaseAll(0);
+        if (this.held) { Plat.vpad.ReleaseAll(0); this.held = false; this.wait = 4; return false; }
         int s = this.step;
         if (Environment.GetEnvironmentVariable("XIUXIAN_PADDEBUG") == "1") { Console.WriteLine("step " + Convert.ToString(s) + " state=" + Convert.ToString(g.state) + " focus=" + Convert.ToString(Plat.nav.focus) + " vis=" + (Plat.nav.visible ? "1" : "0") + " n=" + Convert.ToString(Plat.nav.Count()) + " pad=" + (Plat.Pad().connected ? "1" : "0")); }
         this.step = this.step + 1;
@@ -159,6 +160,8 @@ public class Loop : IGuiHostLoop {
     int lastHostMy = -99999;
 
     public void Start(GuiHost host) {
+        string ic = Environment.GetEnvironmentVariable("XIUXIAN_ICON");
+        if (ic != null && ic != "") { this.game = new Game(); return; }
         if (!Plat.Init(host)) { host.RequestStop(); return; }
         Sound.Init();
         Plat.ApplyAudio();
@@ -237,6 +240,15 @@ public class Loop : IGuiHostLoop {
     public void Render(GuiHost host, Canvas c, double alpha) {
         if (this.game == null) { return; }
         G.Begin(c, host.StageWidth(), host.StageHeight());
+        string icon = Environment.GetEnvironmentVariable("XIUXIAN_ICON");
+        if (icon != null && icon != "") {
+            // 应用图标：在 (384,104) 画 512×512，截图后由 icon.sh 裁切
+            G.Rect(-G.ox, -G.oy, G.stageW, G.stageH, 0xFF000000);
+            Loop.DrawIcon(384, 104, 512);
+            this.frame = this.frame + 1;
+            if (this.frame == 12) { Snap.Window(icon); host.RequestStop(); }
+            return;
+        }
         this.game.Draw();
         this.frame = this.frame + 1;
         if (this.smokeFrames >= 0 && this.frame >= this.smokeFrames) {
@@ -246,6 +258,25 @@ public class Loop : IGuiHostLoop {
             Console.WriteLine("XIUXIAN_SMOKE_OK frames=" + Convert.ToString(this.frame) + " day=" + Convert.ToString(s.Day()) + " disciples=" + Convert.ToString(s.ActiveCount()) + " fame=" + Convert.ToString(s.fame) + " buildings=" + Convert.ToString(s.world.buildings.Count) + " achievements=" + Convert.ToString(this.game.profile.Got()) + " backend=" + Canvas.Backend());
             host.RequestStop();
         }
+    }
+
+    static void DrawIcon(double x, double y, double s) {
+        double r = s * 0.2;
+        G.RGrad(x, y, s, s, r, 0xFFF1E8D4, 0xFFD9CBAE);
+        // 三层山
+        for (int L = 0; L < 3; L = L + 1) {
+            int a = L == 0 ? 0x50 : (L == 1 ? 0x90 : 0xE0);
+            for (int i = 0; i < 64; i = i + 1) {
+                double fx = i / 64.0;
+                double ridge = y + s * (0.55 + L * 0.12) - Math.Sin(fx * (5 + L * 2) + L) * s * (0.1 - L * 0.02) - Math.Abs(Math.Sin(fx * 17 + L)) * s * 0.03;
+                double bottom = y + s - r * 0.3;
+                if (ridge < bottom) { G.Rect(x + fx * s, ridge, s / 64.0 + 1, bottom - ridge, (a << 24) | 0x2A2622); }
+            }
+        }
+        G.Glow(x + s * 0.72, y + s * 0.26, s * 0.2, 0xFFC0302C, 70);
+        G.Circle(x + s * 0.72, y + s * 0.26, s * 0.1, 0xE0B4302A);
+        Art.Seal(x + s * 0.32, y + s * 0.34, s * 0.36, "云");
+        G.RStroke(x + s * 0.03, y + s * 0.03, s * 0.94, s * 0.94, r * 0.85, 0x902A2622, s * 0.012);
     }
 
     public void Stop(GuiHost host) {
