@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using Xx;
+
+// 无头冒烟：不开窗口，跑纯逻辑并检查不变量。失败时退出码非 0。
+public class Smoke {
+    static int fails;
+    static void Check(bool ok, string what) {
+        if (!ok) { Smoke.fails = Smoke.fails + 1; Console.WriteLine("FAIL " + what); }
+    }
+    static void Invariants(Sect s, string tag) {
+        for (int r = 0; r < Res.Count; r = r + 1) { Smoke.Check(s.stock[r] >= 0, tag + " 库存非负 " + Res.Name(r)); }
+        for (int i = 0; i < s.ds.Count; i = i + 1) {
+            Disciple d = s.ds[i];
+            Smoke.Check(d.px >= 0 && d.py >= 0 && d.px < World.W && d.py < World.H, tag + " 弟子在图内 " + d.name);
+            Smoke.Check(s.world.Passable(d.Tile()) || d.path.Count > 0, tag + " 弟子站在可走格 " + d.name);
+            Smoke.Check(d.level >= 0 && d.level <= Realm.Core, tag + " 境界合法");
+            Smoke.Check(d.hunger >= 0 && d.hunger <= 100 && d.energy >= 0 && d.energy <= 100, tag + " 需求范围");
+        }
+        // 建筑占用者必须是在籍弟子
+        for (int i = 0; i < s.world.buildings.Count; i = i + 1) {
+            Building b = s.world.buildings[i];
+            if (b.user >= 0) { Smoke.Check(s.ById(b.user) != null, tag + " 建筑占用者存在 " + Bld.Name(b.kind)); }
+        }
+    }
+    public static void Main() {
+        // 1. 确定性：同种子同结果
+        Sect a = new Sect(777);
+        Sect b = new Sect(777);
+        Bot ba = new Bot();
+        Bot bb = new Bot();
+        for (int t = 0; t < 2000; t = t + 1) { ba.Tick(a, Sect.Step); a.Tick(Sect.Step); bb.Tick(b, Sect.Step); b.Tick(Sect.Step); }
+        Smoke.Check(a.fame == b.fame && a.stock[Res.Food] == b.stock[Res.Food] && a.ActiveCount() == b.ActiveCount(), "同种子可复现");
+
+        // 2. 地图：大殿可达、有灵草、有树、有石
+        Sect s = new Sect(4242);
+        int trees = 0; int rocks = 0; int herbs = 0;
+        for (int i = 0; i < World.W * World.H; i = i + 1) {
+            if (s.world.tile[i] == Ter.Tree) { trees = trees + 1; }
+            if (s.world.tile[i] == Ter.Rock) { rocks = rocks + 1; }
+            if (s.world.tile[i] == Ter.Herb) { herbs = herbs + 1; }
+        }
+        Smoke.Check(trees > 40 && rocks > 10 && herbs > 5, "地图资源充足 树" + Convert.ToString(trees) + " 石" + Convert.ToString(rocks) + " 草" + Convert.ToString(herbs));
+        Smoke.Check(s.ds.Count == 5, "开局五名弟子");
+
+        // 3. 玩家指令：建造扣料、取消返还
+        int wood = s.stock[Res.Wood];
+        Building f = null;
+        for (int y = s.world.hallY - 4; y <= s.world.hallY + 4 && f == null; y = y + 1) {
+            for (int x = s.world.hallX - 4; x <= s.world.hallX + 4 && f == null; x = x + 1) {
+                if (Math.Abs(x - s.world.hallX) + Math.Abs(y - s.world.hallY) >= 2) { f = s.Order(Bld.Field, x, y); }
+            }
+        }
+        Smoke.Check(f != null, "能放灵田");
+        Smoke.Check(s.stock[Res.Wood] == wood - Bld.CostWood(Bld.Field), "放置扣料");
+        s.Cancel(f);
+        Smoke.Check(s.stock[Res.Wood] == wood, "取消返还");
+
+        // 4. 跑一个游戏年（自动掌门），检查不变量与发展
+        Bot bot = new Bot();
+        int ticks = (int)(32 * 24 / Sect.Step);
+        for (int t = 0; t < ticks; t = t + 1) {
+            bot.Tick(s, Sect.Step);
+            s.Tick(Sect.Step);
+            if (t % 200 == 0) { Smoke.Invariants(s, "第" + Convert.ToString(s.Day()) + "日"); }
+        }
+        int maxLv = 0;
+        for (int i = 0; i < s.ds.Count; i = i + 1) { maxLv = Math.Max(maxLv, s.ds[i].level); }
+        Smoke.Check(s.world.CountBuilt(Bld.Field) >= 2, "一年内建成灵田");
+        Smoke.Check(s.world.CountBuilt(Bld.Medit) >= 1, "一年内建成静室");
+        Smoke.Check(s.raids >= 2, "一年内至少两次兽潮");
+        Smoke.Check(maxLv >= 5, "一年内有人练气六层以上");
+        Smoke.Check(s.log.Count > 10, "宗门纪事有内容");
+
+        // 5. 天劫路径：强行让一名筑基后期弟子圆满
+        Sect t2 = new Sect(99);
+        Disciple d = t2.ds[0];
+        d.level = 11; d.qi = Realm.Need(11) - 1; d.job = Job.Cultivate; d.artifact = true;
+        Bot b2 = new Bot();
+        bool sawTrib = false;
+        for (int t = 0; t < (int)(48 / Sect.Step); t = t + 1) {
+            b2.Tick(t2, Sect.Step);
+            t2.Tick(Sect.Step);
+            if (t2.tribTarget >= 0) { sawTrib = true; }
+        }
+        Smoke.Check(sawTrib, "触发天劫");
+        Smoke.Check(t2.tribTarget < 0, "天劫已结束");
+        Smoke.Check(t2.won || t2.deaths > 0, "天劫有结果（成丹或身死）");
+
+        if (Smoke.fails == 0) {
+            Console.WriteLine("XIUXIAN_SMOKE_OK headless day=" + Convert.ToString(s.Day()) + " disciples=" + Convert.ToString(s.ActiveCount()) + " fame=" + Convert.ToString(s.fame) + " maxLevel=" + Realm.Name(maxLv) + " trib=" + (t2.won ? "成丹" : "陨落"));
+        } else {
+            Console.WriteLine("SMOKE FAILED: " + Convert.ToString(Smoke.fails));
+            Environment.Exit(1);
+        }
+    }
+}

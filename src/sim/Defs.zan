@@ -27,7 +27,7 @@ public class Rng {
 }
 
 // 地形
-public class T {
+public class Ter {
     public const int Grass = 0;
     public const int Tree = 1;
     public const int Rock = 2;
@@ -39,7 +39,7 @@ public class T {
 }
 
 // 资源
-public class R {
+public class Res {
     public const int Food = 0;
     public const int Wood = 1;
     public const int Stone = 2;
@@ -94,7 +94,7 @@ public class Wx {
 }
 
 // 建筑
-public class B {
+public class Bld {
     public const int Hall = 0;      // 山门大殿（库房 + 饭堂）
     public const int Dorm = 1;      // 寝舍
     public const int Field = 2;     // 灵田
@@ -178,7 +178,7 @@ public class B {
 }
 
 // 职司
-public class J {
+public class Job {
     public const int Gather = 0;
     public const int Build = 1;
     public const int Alchemy = 2;

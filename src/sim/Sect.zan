@@ -50,7 +50,7 @@ public class Sect {
     public List<Disciple> ds = new List<Disciple>();
     public List<Beast> beasts = new List<Beast>();
     public List<Disciple> recruits = new List<Disciple>();
-    public int[] stock = new int[R.Count];
+    public int[] stock = new int[Res.Count];
     public List<LogLine> log = new List<LogLine>();
     public double[] bond = new double[MaxD * MaxD];
     public double time = 6;     // 第 0 日 6 时开局
@@ -94,20 +94,20 @@ public class Sect {
     public Sect(int seed) {
         this.rng = new Rng(seed);
         this.world.Generate(this.rng);
-        this.stock[R.Food] = 40;
-        this.stock[R.Wood] = 30;
-        this.stock[R.Stone] = 15;
-        this.stock[R.Herb] = 4;
+        this.stock[Res.Food] = 40;
+        this.stock[Res.Wood] = 30;
+        this.stock[Res.Stone] = 15;
+        this.stock[Res.Herb] = 4;
         // 五名开山弟子：保证有一个双灵根
         for (int i = 0; i < 5; i = i + 1) {
             Disciple d = this.MakeDisciple(i == 0 ? 2 : 0);
             this.Join(d);
         }
-        this.ds[0].job = J.Cultivate;
-        this.ds[1].job = J.Build;
-        this.ds[2].job = J.Gather;
-        this.ds[3].job = J.Gather;
-        this.ds[4].job = J.Gather;
+        this.ds[0].job = Job.Cultivate;
+        this.ds[1].job = Job.Build;
+        this.ds[2].job = Job.Gather;
+        this.ds[3].job = Job.Gather;
+        this.ds[4].job = Job.Gather;
         this.nextRaid = 24 * 6 + 10;
         this.Log("云墨宗开山立派。五名弟子随掌门来到此地。", 3);
     }
@@ -193,34 +193,34 @@ public class Sect {
         }
         d.px = hx + 0.5;
         d.py = hy + 0.5;
-        if (d.job == J.Gather && this.ds.Count > 0) { d.job = J.Gather; }
+        if (d.job == Job.Gather && this.ds.Count > 0) { d.job = Job.Gather; }
         this.ds.Add(d);
     }
 
     // ---------------- 玩家指令 ----------------
     public bool CanAfford(int kind) {
-        return this.stock[R.Wood] >= B.CostWood(kind) && this.stock[R.Stone] >= B.CostStone(kind) && this.stock[R.Herb] >= B.CostHerb(kind);
+        return this.stock[Res.Wood] >= Bld.CostWood(kind) && this.stock[Res.Stone] >= Bld.CostStone(kind) && this.stock[Res.Herb] >= Bld.CostHerb(kind);
     }
     public Building Order(int kind, int x, int y) {
         if (!this.CanAfford(kind) || !this.world.CanPlace(kind, x, y)) { return null; }
-        this.stock[R.Wood] = this.stock[R.Wood] - B.CostWood(kind);
-        this.stock[R.Stone] = this.stock[R.Stone] - B.CostStone(kind);
-        this.stock[R.Herb] = this.stock[R.Herb] - B.CostHerb(kind);
+        this.stock[Res.Wood] = this.stock[Res.Wood] - Bld.CostWood(kind);
+        this.stock[Res.Stone] = this.stock[Res.Stone] - Bld.CostStone(kind);
+        this.stock[Res.Herb] = this.stock[Res.Herb] - Bld.CostHerb(kind);
         return this.world.Place(kind, x, y);
     }
     public void Cancel(Building b) {
-        if (b == null || b.kind == B.Hall) { return; }
+        if (b == null || b.kind == Bld.Hall) { return; }
         if (!b.built) {
-            this.stock[R.Wood] = this.stock[R.Wood] + B.CostWood(b.kind);
-            this.stock[R.Stone] = this.stock[R.Stone] + B.CostStone(b.kind);
-            this.stock[R.Herb] = this.stock[R.Herb] + B.CostHerb(b.kind);
+            this.stock[Res.Wood] = this.stock[Res.Wood] + Bld.CostWood(b.kind);
+            this.stock[Res.Stone] = this.stock[Res.Stone] + Bld.CostStone(b.kind);
+            this.stock[Res.Herb] = this.stock[Res.Herb] + Bld.CostHerb(b.kind);
         } else {
-            this.stock[R.Wood] = this.stock[R.Wood] + B.CostWood(b.kind) / 2;
-            this.stock[R.Stone] = this.stock[R.Stone] + B.CostStone(b.kind) / 2;
+            this.stock[Res.Wood] = this.stock[Res.Wood] + Bld.CostWood(b.kind) / 2;
+            this.stock[Res.Stone] = this.stock[Res.Stone] + Bld.CostStone(b.kind) / 2;
         }
         for (int i = 0; i < this.ds.Count; i = i + 1) {
             Disciple d = this.ds[i];
-            if (d.actTarget == b.id && (d.act == A.Build || d.act == A.Craft || d.act == A.Cultivate || d.act == A.Sleep || d.act == A.Field)) { this.Release(d); d.act = A.Idle; }
+            if (d.actTarget == b.id && (d.act == Act.Build || d.act == Act.Craft || d.act == Act.Cultivate || d.act == Act.Sleep || d.act == Act.Field)) { this.Release(d); d.act = Act.Idle; }
         }
         this.world.Remove(b);
     }
@@ -228,7 +228,7 @@ public class Sect {
         if (idx < 0 || idx >= this.recruits.Count) { return; }
         Disciple d = this.recruits[idx];
         this.recruits.RemoveAt(idx);
-        d.job = J.Gather;
+        d.job = Job.Gather;
         this.Join(d);
         this.Log(d.name + "（" + d.RootName() + "）拜入山门。", 1);
     }
@@ -297,10 +297,10 @@ public class Sect {
         // 关系：3 格内醒着的同门每时 +0.3
         for (int i = 0; i < this.ds.Count; i = i + 1) {
             Disciple a = this.ds[i];
-            if (!a.Active() || a.act == A.Sleep) { continue; }
+            if (!a.Active() || a.act == Act.Sleep) { continue; }
             for (int j = i + 1; j < this.ds.Count; j = j + 1) {
                 Disciple b = this.ds[j];
-                if (!b.Active() || b.act == A.Sleep) { continue; }
+                if (!b.Active() || b.act == Act.Sleep) { continue; }
                 double dx = a.px - b.px;
                 double dy = a.py - b.py;
                 if (dx * dx + dy * dy < 9) { this.AddBond(a.id, b.id, 0.3); }
@@ -343,7 +343,7 @@ public class Sect {
         if (d.health < 50) { d.thoughts.Add(new Thought("伤痛", -10, -1)); }
         int ti = d.Tile();
         if (this.world.qi[ti] > 1.5) { d.thoughts.Add(new Thought("灵气充沛", 6, -1)); }
-        if (this.stock[R.Food] <= 0) { d.thoughts.Add(new Thought("宗门断粮", -8, -1)); }
+        if (this.stock[Res.Food] <= 0) { d.thoughts.Add(new Thought("宗门断粮", -8, -1)); }
         int near = 0;
         bool gentleNear = false;
         for (int i = 0; i < this.ds.Count; i = i + 1) {
@@ -358,8 +358,8 @@ public class Sect {
         }
         if (d.Has(Tr.Loner) && near > 2) { d.thoughts.Add(new Thought("人多嘈杂", -8, -1)); }
         if (gentleNear) { d.thoughts.Add(new Thought("同门温厚", 5, -1)); }
-        if (d.act == A.Cultivate && d.FengShui(this.world, ti) > 1.1) { d.thoughts.Add(new Thought("风水相合", 4, -1)); }
-        if (d.act == A.Cultivate && d.FengShui(this.world, ti) < 0.9) { d.thoughts.Add(new Thought("五行相克", -4, -1)); }
+        if (d.act == Act.Cultivate && d.FengShui(this.world, ti) > 1.1) { d.thoughts.Add(new Thought("风水相合", 4, -1)); }
+        if (d.act == Act.Cultivate && d.FengShui(this.world, ti) < 0.9) { d.thoughts.Add(new Thought("五行相克", -4, -1)); }
         if (this.beasts.Count > 0) { d.thoughts.Add(new Thought(d.Has(Tr.Brave) ? "跃跃欲试" : "妖兽在侧", d.Has(Tr.Brave) ? 3 : -6, -1)); }
 
         double target = 55;
@@ -372,17 +372,17 @@ public class Sect {
         // 心境极低：叛逃
         double th = d.Has(Tr.Steady) ? 6 : 12;
         if (d.mood < th) { d.lowMoodHours = d.lowMoodHours + 1; } else { d.lowMoodHours = 0; }
-        if (d.lowMoodHours > 30 && d.act != A.Desert && d.act != A.Tribulation) {
+        if (d.lowMoodHours > 30 && d.act != Act.Desert && d.act != Act.Tribulation) {
             this.Release(d);
-            d.act = A.Desert;
+            d.act = Act.Desert;
             d.path.Clear();
             this.Log(d.name + " 心灰意冷，留书一封，叛出了宗门。", 2);
             this.Banner(d.name + " 叛出宗门", 2);
         }
         // 低心境：游荡
-        if (d.mood < 20 && d.act != A.Desert && d.act != A.Tribulation && d.act != A.Breakthrough && d.act != A.Fight && this.rng.Chance(0.2)) {
+        if (d.mood < 20 && d.act != Act.Desert && d.act != Act.Tribulation && d.act != Act.Breakthrough && d.act != Act.Fight && this.rng.Chance(0.2)) {
             this.Release(d);
-            d.act = A.Wander;
+            d.act = Act.Wander;
             d.actTime = 2;
             d.path.Clear();
         }
@@ -398,11 +398,11 @@ public class Sect {
             this.starvedHours = this.starvedHours + 1;
             if (d.health <= 0) { this.Kill(d, "饿死"); return; }
         }
-        if (d.act == A.Sleep && d.path.Count == 0) {
+        if (d.act == Act.Sleep && d.path.Count == 0) {
             d.energy = Math.Min(100, d.energy + (d.inBed ? 12 : 7) * dh);
             d.health = Math.Min(100, d.health + 3 * dh);
         } else {
-            double er = d.act == A.Cultivate ? 3.5 : 5.5;
+            double er = d.act == Act.Cultivate ? 3.5 : 5.5;
             if (d.level >= Realm.FoundStart) { er = er * 0.6; }
             d.energy = Math.Max(0, d.energy - er * dh);
             if (d.hunger > 0) { d.health = Math.Min(100, d.health + 1.5 * dh); }
@@ -465,12 +465,12 @@ public class Sect {
     }
 
     bool Locked(Disciple d) {
-        return d.act == A.Tribulation || d.act == A.Breakthrough || d.act == A.Desert;
+        return d.act == Act.Tribulation || d.act == Act.Breakthrough || d.act == Act.Desert;
     }
 
     void Brain(Disciple d, double dh) {
         World w = this.world;
-        if (d.act == A.Desert) {
+        if (d.act == Act.Desert) {
             if (d.Move(dh, w)) {
                 int x = d.TX();
                 int y = d.TY();
@@ -484,8 +484,8 @@ public class Sect {
             }
             return;
         }
-        if (d.act == A.Tribulation) { return; }
-        if (d.act == A.Breakthrough) {
+        if (d.act == Act.Tribulation) { return; }
+        if (d.act == Act.Breakthrough) {
             d.actTime = d.actTime - dh;
             d.aura = 1;
             if (d.actTime <= 0) { this.ResolveBreak(d); }
@@ -498,33 +498,33 @@ public class Sect {
         if (nb != null) {
             bool fight = (this.bell || d.Has(Tr.Brave) || bd < 1.6) && !d.Has(Tr.Timid) && d.health > 30;
             if (d.Has(Tr.Timid) && bd < 1.6 && d.health > 50) { fight = true; }
-            if (fight && d.act != A.Fight && d.act != A.Protect) {
+            if (fight && d.act != Act.Fight && d.act != Act.Protect) {
                 this.Release(d);
-                d.act = A.Fight; d.path.Clear(); d.think = 0;
-            } else if (!fight && bd < 7 && d.act != A.Flee && d.act != A.Fight) {
+                d.act = Act.Fight; d.path.Clear(); d.think = 0;
+            } else if (!fight && bd < 7 && d.act != Act.Flee && d.act != Act.Fight) {
                 this.Release(d);
-                d.act = A.Flee; d.path.Clear();
+                d.act = Act.Flee; d.path.Clear();
                 w.PathTo(d.Tile(), World.Idx(w.hallX, w.hallY), d.path);
             }
         }
 
-        if (d.act == A.Fight) { this.DoFight(d, dh, nb); return; }
-        if (d.act == A.Flee) {
+        if (d.act == Act.Fight) { this.DoFight(d, dh, nb); return; }
+        if (d.act == Act.Flee) {
             d.Move(dh, w);
-            if (nb == null || bd > 9) { d.act = A.Idle; }
+            if (nb == null || bd > 9) { d.act = Act.Idle; }
             return;
         }
-        if (d.act == A.Protect) { this.DoProtect(d, dh); return; }
+        if (d.act == Act.Protect) { this.DoProtect(d, dh); return; }
 
         // 迫切需求打断普通活动
-        bool busyNeed = d.act == A.Eat || d.act == A.Sleep || d.act == A.Heal || d.act == A.Haul;
+        bool busyNeed = d.act == Act.Eat || d.act == Act.Sleep || d.act == Act.Heal || d.act == Act.Haul;
         if (!busyNeed) {
-            if (d.hunger < 25 && this.stock[R.Food] > 0) { this.Release(d); this.StartStorage(d, A.Eat); }
+            if (d.hunger < 25 && this.stock[Res.Food] > 0) { this.Release(d); this.StartStorage(d, Act.Eat); }
             else if (d.energy < 12) { this.Release(d); this.StartSleep(d); }
-            else if (d.health < 35 && this.stock[R.PillHeal] > 0) { this.Release(d); this.StartStorage(d, A.Heal); }
+            else if (d.health < 35 && this.stock[Res.PillHeal] > 0) { this.Release(d); this.StartStorage(d, Act.Heal); }
         }
 
-        if (d.act == A.Idle) { this.Decide(d); }
+        if (d.act == Act.Idle) { this.Decide(d); }
         this.Perform(d, dh);
     }
 
@@ -548,16 +548,16 @@ public class Sect {
 
     void StartStorage(Disciple d, int act) {
         d.act = act;
-        int t = this.world.FindNearest(d.Tile(), World.QBuilding, B.Store, 2, d.path, World.W * World.H);
-        if (t < 0) { d.act = A.Idle; return; }
+        int t = this.world.FindNearest(d.Tile(), World.QBuilding, Bld.Store, 2, d.path, World.W * World.H);
+        if (t < 0) { d.act = Act.Idle; return; }
         d.actTarget = t;
     }
 
     void StartSleep(Disciple d) {
-        d.act = A.Sleep;
+        d.act = Act.Sleep;
         d.inBed = false;
         d.actTarget = -1;
-        int t = this.world.FindNearest(d.Tile(), World.QBuilding, B.Dorm, 0, d.path, World.W * World.H);
+        int t = this.world.FindNearest(d.Tile(), World.QBuilding, Bld.Dorm, 0, d.path, World.W * World.H);
         if (t >= 0) {
             Building b = this.world.ById(this.world.bAt[t]);
             if (b == null) { d.path.Clear(); return; }
@@ -572,30 +572,30 @@ public class Sect {
     void Decide(Disciple d) {
         World w = this.world;
         // 搬运
-        if (d.carry >= 0) { this.StartStorage(d, A.Haul); return; }
-        if (d.hunger < 40 && this.stock[R.Food] > 0) { this.StartStorage(d, A.Eat); return; }
+        if (d.carry >= 0) { this.StartStorage(d, Act.Haul); return; }
+        if (d.hunger < 40 && this.stock[Res.Food] > 0) { this.StartStorage(d, Act.Eat); return; }
         if (this.NightHours() && d.energy < 92) { this.StartSleep(d); return; }
         if (d.energy < 25) { this.StartSleep(d); return; }
-        if (!d.artifact && this.stock[R.Artifact] > 0) { this.StartStorage(d, A.Equip); return; }
-        if (d.health < 60 && this.stock[R.PillHeal] > 0) { this.StartStorage(d, A.Heal); return; }
+        if (!d.artifact && this.stock[Res.Artifact] > 0) { this.StartStorage(d, Act.Equip); return; }
+        if (d.health < 60 && this.stock[Res.PillHeal] > 0) { this.StartStorage(d, Act.Heal); return; }
         // 天劫护法
         if (this.tribTarget >= 0 && this.tribTarget != d.id && !d.Has(Tr.Timid)) {
             Disciple tg = this.ById(this.tribTarget);
             if (tg != null && (this.Bond(d.id, tg.id) >= 15 || d.Has(Tr.Gentle) || d.Has(Tr.Brave))) {
-                d.act = A.Protect;
+                d.act = Act.Protect;
                 d.actTarget = tg.id;
                 w.PathTo(d.Tile(), tg.Tile(), d.path);
                 return;
             }
         }
-        if (d.Has(Tr.Lazy) && this.rng.Chance(0.06)) { d.act = A.Wander; d.actTime = 1.5; return; }
+        if (d.Has(Tr.Lazy) && this.rng.Chance(0.06)) { d.act = Act.Wander; d.actTime = 1.5; return; }
 
-        bool work = this.WorkHours() && d.job != J.Cultivate;
+        bool work = this.WorkHours() && d.job != Job.Cultivate;
         if (work) {
             if (this.TryJob(d, d.job)) { return; }
             // 本职无事可做：帮忙
-            if (d.job != J.Build && this.TryJob(d, J.Build)) { return; }
-            if (d.job != J.Gather && this.TryJob(d, J.Gather)) { return; }
+            if (d.job != Job.Build && this.TryJob(d, Job.Build)) { return; }
+            if (d.job != Job.Gather && this.TryJob(d, Job.Gather)) { return; }
         }
         this.StartCultivate(d);
     }
@@ -604,57 +604,57 @@ public class Sect {
         World w = this.world;
         int start = d.Tile();
         int maxS = World.W * World.H;
-        if (job == J.Build) {
+        if (job == Job.Build) {
             int t = w.FindNearest(start, World.QBuilding, -1, 1, d.path, maxS);
             if (t < 0) { return false; }
             Building bb = w.ById(w.bAt[t]);
             if (bb == null) { return false; }
             bb.user = d.id;
-            d.act = A.Build;
+            d.act = Act.Build;
             d.actTarget = bb.id;
             return true;
         }
-        if (job == J.Gather) {
+        if (job == Job.Gather) {
             // 灵田优先：成熟收割、未种则播种
             for (int i = 0; i < w.buildings.Count; i = i + 1) {
                 Building b = w.buildings[i];
-                if (b.kind != B.Field || !b.built || b.user >= 0) { continue; }
+                if (b.kind != Bld.Field || !b.built || b.user >= 0) { continue; }
                 bool need = (!b.sown && !this.Winter()) || (b.sown && b.growth >= 1);
                 if (!need) { continue; }
                 if (!w.PathTo(start, World.Idx(b.x, b.y), d.path)) { continue; }
                 b.user = d.id;
-                d.act = A.Field;
+                d.act = Act.Field;
                 d.actTarget = b.id;
                 d.actTime = b.sown ? 1.5 : 1.0;
                 return true;
             }
             // 资源：缺什么采什么
-            double fw = (double)this.stock[R.Wood] / 40.0;
-            double fs = (double)this.stock[R.Stone] / 40.0;
-            double fh = (double)this.stock[R.Herb] / 20.0;
+            double fw = (double)this.stock[Res.Wood] / 40.0;
+            double fs = (double)this.stock[Res.Stone] / 40.0;
+            double fh = (double)this.stock[Res.Herb] / 20.0;
             int[] order = new int[3];
-            if (fw <= fs && fw <= fh) { order[0] = T.Tree; order[1] = fs <= fh ? T.Rock : T.Herb; order[2] = fs <= fh ? T.Herb : T.Rock; }
-            else if (fs <= fw && fs <= fh) { order[0] = T.Rock; order[1] = fw <= fh ? T.Tree : T.Herb; order[2] = fw <= fh ? T.Herb : T.Tree; }
-            else { order[0] = T.Herb; order[1] = fw <= fs ? T.Tree : T.Rock; order[2] = fw <= fs ? T.Rock : T.Tree; }
+            if (fw <= fs && fw <= fh) { order[0] = Ter.Tree; order[1] = fs <= fh ? Ter.Rock : Ter.Herb; order[2] = fs <= fh ? Ter.Herb : Ter.Rock; }
+            else if (fs <= fw && fs <= fh) { order[0] = Ter.Rock; order[1] = fw <= fh ? Ter.Tree : Ter.Herb; order[2] = fw <= fh ? Ter.Herb : Ter.Tree; }
+            else { order[0] = Ter.Herb; order[1] = fw <= fs ? Ter.Tree : Ter.Rock; order[2] = fw <= fs ? Ter.Rock : Ter.Tree; }
             // 存量都很足就不采
             for (int k = 0; k < 3; k = k + 1) {
-                double fill = order[k] == T.Tree ? fw : (order[k] == T.Rock ? fs : fh);
+                double fill = order[k] == Ter.Tree ? fw : (order[k] == Ter.Rock ? fs : fh);
                 if (fill > 1.5) { continue; }
                 int t = w.FindNearest(start, World.QTile, order[k], 0, d.path, maxS);
                 if (t < 0) { continue; }
                 w.reserved.Add(t);
                 d.reservedTile = t;
-                d.act = A.Harvest;
+                d.act = Act.Harvest;
                 d.actTarget = t;
                 int tt = w.tile[t];
-                d.actTime = tt == T.Tree ? 2.5 : (tt == T.Rock ? 3.0 : 2.0);
+                d.actTime = tt == Ter.Tree ? 2.5 : (tt == Ter.Rock ? 3.0 : 2.0);
                 return true;
             }
             return false;
         }
-        if (job == J.Alchemy || job == J.Forge) {
-            int kind = job == J.Alchemy ? B.Alchemy : B.Forge;
-            int recipe = job == J.Alchemy ? this.PickRecipe() : (this.NeedArtifact() && this.stock[R.Stone] >= 5 && this.stock[R.Wood] >= 2 ? R.Artifact : -1);
+        if (job == Job.Alchemy || job == Job.Forge) {
+            int kind = job == Job.Alchemy ? Bld.Alchemy : Bld.Forge;
+            int recipe = job == Job.Alchemy ? this.PickRecipe() : (this.NeedArtifact() && this.stock[Res.Stone] >= 5 && this.stock[Res.Wood] >= 2 ? Res.Artifact : -1);
             // 已有在炼的炉子优先接手
             Building cont = null;
             for (int i = 0; i < w.buildings.Count; i = i + 1) {
@@ -675,7 +675,7 @@ public class Sect {
                 this.PayRecipe(recipe);
             }
             cont.user = d.id;
-            d.act = A.Craft;
+            d.act = Act.Craft;
             d.actTarget = cont.id;
             return true;
         }
@@ -683,18 +683,18 @@ public class Sect {
     }
 
     public static double RecipeTime(int r) {
-        if (r == R.PillQi) { return 5; }
-        if (r == R.PillHeal) { return 4; }
-        if (r == R.PillFound) { return 10; }
+        if (r == Res.PillQi) { return 5; }
+        if (r == Res.PillHeal) { return 4; }
+        if (r == Res.PillFound) { return 10; }
         return 8;
     }
     bool NeedArtifact() {
-        int armed = this.stock[R.Artifact];
+        int armed = this.stock[Res.Artifact];
         for (int i = 0; i < this.ds.Count; i = i + 1) { if (this.ds[i].Active() && this.ds[i].artifact) { armed = armed + 1; } }
         return armed < this.ActiveCount();
     }
     int PickRecipe() {
-        int herb = this.stock[R.Herb];
+        int herb = this.stock[Res.Herb];
         bool hurt = false;
         bool nearMajor = false;
         for (int i = 0; i < this.ds.Count; i = i + 1) {
@@ -703,22 +703,22 @@ public class Sect {
             if (d.health < 60) { hurt = true; }
             if (Realm.IsMajor(d.level) && d.level == 8 && d.qi > Realm.Need(d.level) * 0.5) { nearMajor = true; }
         }
-        if (hurt && this.stock[R.PillHeal] < 2 && herb >= 2) { return R.PillHeal; }
-        if (nearMajor && this.stock[R.PillFound] < 1 && herb >= 8) { return R.PillFound; }
-        if (this.stock[R.PillHeal] < 1 && herb >= 2 && this.beasts.Count > 0) { return R.PillHeal; }
-        if (herb >= 3 && this.stock[R.PillQi] < 6) { return R.PillQi; }
+        if (hurt && this.stock[Res.PillHeal] < 2 && herb >= 2) { return Res.PillHeal; }
+        if (nearMajor && this.stock[Res.PillFound] < 1 && herb >= 8) { return Res.PillFound; }
+        if (this.stock[Res.PillHeal] < 1 && herb >= 2 && this.beasts.Count > 0) { return Res.PillHeal; }
+        if (herb >= 3 && this.stock[Res.PillQi] < 6) { return Res.PillQi; }
         return -1;
     }
     void PayRecipe(int r) {
-        if (r == R.PillQi) { this.stock[R.Herb] = this.stock[R.Herb] - 3; }
-        else if (r == R.PillHeal) { this.stock[R.Herb] = this.stock[R.Herb] - 2; }
-        else if (r == R.PillFound) { this.stock[R.Herb] = this.stock[R.Herb] - 8; }
-        else { this.stock[R.Stone] = this.stock[R.Stone] - 5; this.stock[R.Wood] = this.stock[R.Wood] - 2; }
+        if (r == Res.PillQi) { this.stock[Res.Herb] = this.stock[Res.Herb] - 3; }
+        else if (r == Res.PillHeal) { this.stock[Res.Herb] = this.stock[Res.Herb] - 2; }
+        else if (r == Res.PillFound) { this.stock[Res.Herb] = this.stock[Res.Herb] - 8; }
+        else { this.stock[Res.Stone] = this.stock[Res.Stone] - 5; this.stock[Res.Wood] = this.stock[Res.Wood] - 2; }
     }
 
     void StartCultivate(Disciple d) {
         World w = this.world;
-        d.act = A.Cultivate;
+        d.act = Act.Cultivate;
         d.actTarget = -1;
         d.actTime = 2 + this.rng.Unit();
         // 选最适合自己的空静室
@@ -726,7 +726,7 @@ public class Sect {
         double bestR = 0;
         for (int i = 0; i < w.buildings.Count; i = i + 1) {
             Building b = w.buildings[i];
-            if (b.kind != B.Medit || !b.built || b.user >= 0) { continue; }
+            if (b.kind != Bld.Medit || !b.built || b.user >= 0) { continue; }
             double r = d.CultRate(w, World.Idx(b.x, b.y), true);
             double dx = b.x - d.px;
             double dy = b.y - d.py;
@@ -744,123 +744,123 @@ public class Sect {
     void Perform(Disciple d, double dh) {
         World w = this.world;
         int a = d.act;
-        if (a == A.Idle) { return; }
+        if (a == Act.Idle) { return; }
         if (!d.Move(dh, w)) { return; }
-        if (a == A.Wander) {
+        if (a == Act.Wander) {
             d.actTime = d.actTime - dh;
             if (d.path.Count == 0 && d.actTime > 0) {
                 int tx = d.TX() + this.rng.Range(7) - 3;
                 int ty = d.TY() + this.rng.Range(7) - 3;
                 if (World.In(tx, ty) && w.Passable(World.Idx(tx, ty))) { w.PathTo(d.Tile(), World.Idx(tx, ty), d.path); }
             }
-            if (d.actTime <= 0) { d.act = A.Idle; d.path.Clear(); }
+            if (d.actTime <= 0) { d.act = Act.Idle; d.path.Clear(); }
             return;
         }
-        if (a == A.Eat) {
-            if (this.stock[R.Food] > 0) {
-                this.stock[R.Food] = this.stock[R.Food] - 1;
+        if (a == Act.Eat) {
+            if (this.stock[Res.Food] > 0) {
+                this.stock[Res.Food] = this.stock[Res.Food] - 1;
                 d.hunger = Math.Min(100, d.hunger + 60);
-                if (d.hunger < 60 && this.stock[R.Food] > 0) { this.stock[R.Food] = this.stock[R.Food] - 1; d.hunger = Math.Min(100, d.hunger + 60); }
+                if (d.hunger < 60 && this.stock[Res.Food] > 0) { this.stock[Res.Food] = this.stock[Res.Food] - 1; d.hunger = Math.Min(100, d.hunger + 60); }
                 if (d.Has(Tr.Glutton)) { d.AddThought("大快朵颐", 6, 8); }
             }
             this.AutoEquip(d);
-            d.act = A.Idle;
+            d.act = Act.Idle;
             return;
         }
-        if (a == A.Heal) {
-            if (this.stock[R.PillHeal] > 0 && d.health < 80) {
-                this.stock[R.PillHeal] = this.stock[R.PillHeal] - 1;
+        if (a == Act.Heal) {
+            if (this.stock[Res.PillHeal] > 0 && d.health < 80) {
+                this.stock[Res.PillHeal] = this.stock[Res.PillHeal] - 1;
                 d.health = Math.Min(100, d.health + 45);
                 d.AddThought("服下疗伤丹", 3, 12);
             }
-            d.act = A.Idle;
+            d.act = Act.Idle;
             return;
         }
-        if (a == A.Equip) { this.AutoEquip(d); d.act = A.Idle; return; }
-        if (a == A.Haul) {
+        if (a == Act.Equip) { this.AutoEquip(d); d.act = Act.Idle; return; }
+        if (a == Act.Haul) {
             if (d.carry >= 0) {
                 this.stock[d.carry] = this.stock[d.carry] + d.carryN;
-                if (d.carry == R.Food) { this.foodProduced = this.foodProduced + d.carryN; }
+                if (d.carry == Res.Food) { this.foodProduced = this.foodProduced + d.carryN; }
                 d.carry = -1; d.carryN = 0;
             }
             this.AutoEquip(d);
-            d.act = A.Idle;
+            d.act = Act.Idle;
             return;
         }
-        if (a == A.Sleep) {
+        if (a == Act.Sleep) {
             if (d.energy >= 99 && !this.NightHours() || d.energy >= 100) {
                 if (!d.inBed) { d.AddThought("睡在地上", -6, 12); } else { d.AddThought("睡得安稳", 3, 10); }
                 this.Release(d);
-                d.act = A.Idle;
+                d.act = Act.Idle;
             }
             return;
         }
-        if (a == A.Harvest) {
+        if (a == Act.Harvest) {
             int t = d.actTarget;
             int tt = w.tile[t];
-            if (tt != T.Tree && tt != T.Rock && tt != T.Herb) { this.Release(d); d.act = A.Idle; return; }
+            if (tt != Ter.Tree && tt != Ter.Rock && tt != Ter.Herb) { this.Release(d); d.act = Act.Idle; return; }
             d.actTime = d.actTime - dh * d.WorkMult();
             if (d.actTime <= 0) {
-                if (tt == T.Tree) { w.tile[t] = T.Stump; w.regrow[t] = 24 * 10; d.carry = R.Wood; d.carryN = 4; }
-                else if (tt == T.Rock) { w.tile[t] = T.Grass; d.carry = R.Stone; d.carryN = 3; }
-                else { w.tile[t] = T.Picked; w.regrow[t] = 24 * 4; d.carry = R.Herb; d.carryN = 2; }
+                if (tt == Ter.Tree) { w.tile[t] = Ter.Stump; w.regrow[t] = 24 * 10; d.carry = Res.Wood; d.carryN = 4; }
+                else if (tt == Ter.Rock) { w.tile[t] = Ter.Grass; d.carry = Res.Stone; d.carryN = 3; }
+                else { w.tile[t] = Ter.Picked; w.regrow[t] = 24 * 4; d.carry = Res.Herb; d.carryN = 2; }
                 this.Release(d);
                 w.Recompute();
-                this.StartStorage(d, A.Haul);
+                this.StartStorage(d, Act.Haul);
             }
             return;
         }
-        if (a == A.Field) {
+        if (a == Act.Field) {
             Building b = w.ById(d.actTarget);
-            if (b == null) { this.Release(d); d.act = A.Idle; return; }
+            if (b == null) { this.Release(d); d.act = Act.Idle; return; }
             d.actTime = d.actTime - dh * d.WorkMult();
             if (d.actTime <= 0) {
                 if (b.sown && b.growth >= 1) {
                     b.sown = false; b.growth = 0;
-                    d.carry = R.Food; d.carryN = 8;
+                    d.carry = Res.Food; d.carryN = 8;
                     this.Release(d);
-                    this.StartStorage(d, A.Haul);
+                    this.StartStorage(d, Act.Haul);
                 } else {
                     b.sown = true; b.growth = 0;
                     this.Release(d);
-                    d.act = A.Idle;
+                    d.act = Act.Idle;
                 }
             }
             return;
         }
-        if (a == A.Build) {
+        if (a == Act.Build) {
             Building b = w.ById(d.actTarget);
-            if (b == null || b.built) { this.Release(d); d.act = A.Idle; return; }
-            if (!this.WorkHours() && d.job != J.Build) { this.Release(d); d.act = A.Idle; return; }
+            if (b == null || b.built) { this.Release(d); d.act = Act.Idle; return; }
+            if (!this.WorkHours() && d.job != Job.Build) { this.Release(d); d.act = Act.Idle; return; }
             b.progress = b.progress + dh * d.WorkMult();
-            if (b.progress >= B.Work(b.kind)) {
+            if (b.progress >= Bld.Work(b.kind)) {
                 b.built = true;
                 b.user = -1;
                 w.Recompute();
-                this.Log(d.name + " 建成了" + B.Name(b.kind) + "。", 1);
+                this.Log(d.name + " 建成了" + Bld.Name(b.kind) + "。", 1);
                 this.Release(d);
-                d.act = A.Idle;
-            } else if (!this.WorkHours()) { this.Release(d); d.act = A.Idle; }
+                d.act = Act.Idle;
+            } else if (!this.WorkHours()) { this.Release(d); d.act = Act.Idle; }
             return;
         }
-        if (a == A.Craft) {
+        if (a == Act.Craft) {
             Building b = w.ById(d.actTarget);
-            if (b == null || b.craft < 0) { this.Release(d); d.act = A.Idle; return; }
+            if (b == null || b.craft < 0) { this.Release(d); d.act = Act.Idle; return; }
             double m = d.WorkMult();
-            if (b.kind == B.Alchemy && d.Has(Tr.Alchemist)) { m = m * 1.5; }
+            if (b.kind == Bld.Alchemy && d.Has(Tr.Alchemist)) { m = m * 1.5; }
             b.craftT = b.craftT + dh * m;
             if (b.craftT >= Sect.RecipeTime(b.craft)) {
                 int r = b.craft;
                 this.stock[r] = this.stock[r] + 1;
-                if (r == R.Artifact) { this.artifactsMade = this.artifactsMade + 1; } else { this.pillsMade = this.pillsMade + 1; }
-                this.Log(d.name + " 炼成一" + (r == R.Artifact ? "件" : "枚") + R.Name(r) + "。", 1);
+                if (r == Res.Artifact) { this.artifactsMade = this.artifactsMade + 1; } else { this.pillsMade = this.pillsMade + 1; }
+                this.Log(d.name + " 炼成一" + (r == Res.Artifact ? "件" : "枚") + Res.Name(r) + "。", 1);
                 b.craft = -1; b.craftT = 0;
                 this.Release(d);
-                d.act = A.Idle;
-            } else if (!this.WorkHours()) { this.Release(d); d.act = A.Idle; }
+                d.act = Act.Idle;
+            } else if (!this.WorkHours()) { this.Release(d); d.act = Act.Idle; }
             return;
         }
-        if (a == A.Cultivate) {
+        if (a == Act.Cultivate) {
             int tile = d.Tile();
             bool room = false;
             if (d.actTarget >= 0) {
@@ -870,8 +870,8 @@ public class Sect {
             double rate = d.CultRate(w, tile, room);
             d.qi = d.qi + rate * dh;
             d.aura = 0.5;
-            if (this.stock[R.PillQi] > 0 && d.pillCd <= 0 && d.qi < Realm.Need(d.level)) {
-                this.stock[R.PillQi] = this.stock[R.PillQi] - 1;
+            if (this.stock[Res.PillQi] > 0 && d.pillCd <= 0 && d.qi < Realm.Need(d.level)) {
+                this.stock[Res.PillQi] = this.stock[Res.PillQi] - 1;
                 d.qi = d.qi + 35;
                 d.pillCd = 24;
             }
@@ -879,8 +879,8 @@ public class Sect {
             d.actTime = d.actTime - dh;
             if (d.actTime <= 0) {
                 // 定期重新评估（是否该去干活/吃饭/睡觉）
-                bool keep = d.job == J.Cultivate || !this.WorkHours();
-                if (!keep || this.NightHours() || d.hunger < 40 || d.energy < 25) { this.Release(d); d.act = A.Idle; }
+                bool keep = d.job == Job.Cultivate || !this.WorkHours();
+                if (!keep || this.NightHours() || d.hunger < 40 || d.energy < 25) { this.Release(d); d.act = Act.Idle; }
                 else { d.actTime = 2; }
             }
             return;
@@ -888,8 +888,8 @@ public class Sect {
     }
 
     void AutoEquip(Disciple d) {
-        if (!d.artifact && this.stock[R.Artifact] > 0) {
-            this.stock[R.Artifact] = this.stock[R.Artifact] - 1;
+        if (!d.artifact && this.stock[Res.Artifact] > 0) {
+            this.stock[Res.Artifact] = this.stock[Res.Artifact] - 1;
             d.artifact = true;
             d.AddThought("得了法器", 5, 24);
         }
@@ -909,7 +909,7 @@ public class Sect {
         }
         if (d.level == 8) {
             this.Release(d);
-            d.act = A.Breakthrough;
+            d.act = Act.Breakthrough;
             d.actTime = 3;
             d.path.Clear();
             this.Log(d.name + " 灵力圆满，开始冲击筑基！", 3);
@@ -919,7 +919,7 @@ public class Sect {
         // 筑基后期 → 金丹：天劫
         if (this.tribTarget >= 0) { d.qi = Realm.Need(d.level) * 0.98; return; }
         this.Release(d);
-        d.act = A.Tribulation;
+        d.act = Act.Tribulation;
         d.path.Clear();
         this.tribTarget = d.id;
         this.tribPrep = 8;
@@ -932,7 +932,7 @@ public class Sect {
     public double BreakChance(Disciple d) {
         double p = 0.30 + 0.06 * (5 - d.rootCount) + (d.mood - 50) / 200.0;
         if (d.Has(Tr.Steady)) { p = p + 0.15; }
-        if (this.stock[R.PillFound] > 0) { p = p + 0.25; }
+        if (this.stock[Res.PillFound] > 0) { p = p + 0.25; }
         if (p < 0.05) { p = 0.05; }
         if (p > 0.95) { p = 0.95; }
         return p;
@@ -940,8 +940,8 @@ public class Sect {
 
     void ResolveBreak(Disciple d) {
         double p = this.BreakChance(d);
-        if (this.stock[R.PillFound] > 0) { this.stock[R.PillFound] = this.stock[R.PillFound] - 1; }
-        d.act = A.Idle;
+        if (this.stock[Res.PillFound] > 0) { this.stock[Res.PillFound] = this.stock[Res.PillFound] - 1; }
+        d.act = Act.Idle;
         if (this.rng.Chance(p)) {
             d.qi = 0;
             d.level = 9;
@@ -977,8 +977,8 @@ public class Sect {
         if (this.tribNext > 0) { return; }
         this.tribNext = 0.6;
         // 一道天雷
-        if (d.health < 35 && this.stock[R.PillHeal] > 0) {
-            this.stock[R.PillHeal] = this.stock[R.PillHeal] - 1;
+        if (d.health < 35 && this.stock[Res.PillHeal] > 0) {
+            this.stock[Res.PillHeal] = this.stock[Res.PillHeal] - 1;
             d.health = Math.Min(100, d.health + 45);
             this.Log(d.name + " 雷劫中服下疗伤丹，稳住伤势。", 0);
         }
@@ -1017,7 +1017,7 @@ public class Sect {
             this.tribTarget = -1;
             d.level = Realm.Core;
             d.qi = 0;
-            d.act = A.Idle;
+            d.act = Act.Idle;
             this.fame = this.fame + 60;
             this.tribs = this.tribs + 1;
             d.AddThought("金丹大道", 40, 240);
@@ -1030,13 +1030,13 @@ public class Sect {
 
     void DoProtect(Disciple d, double dh) {
         Disciple tg = this.ById(d.actTarget);
-        if (tg == null || !tg.Active() || this.tribTarget != tg.id) { d.act = A.Idle; d.path.Clear(); return; }
+        if (tg == null || !tg.Active() || this.tribTarget != tg.id) { d.act = Act.Idle; d.path.Clear(); return; }
         if (d.Move(dh, this.world)) {
             double dx = tg.px - d.px;
             double dy = tg.py - d.py;
             if (dx * dx + dy * dy > 4) { this.world.PathTo(d.Tile(), tg.Tile(), d.path); }
         }
-        if (d.health < 30) { d.act = A.Idle; d.path.Clear(); }
+        if (d.health < 30) { d.act = Act.Idle; d.path.Clear(); }
     }
 
     // ---------------- 妖兽 ----------------
@@ -1092,7 +1092,7 @@ public class Sect {
             double best = 9999;
             for (int k = 0; k < this.ds.Count; k = k + 1) {
                 Disciple d = this.ds[k];
-                if (!d.Active() || d.act == A.Desert) { continue; }
+                if (!d.Active() || d.act == Act.Desert) { continue; }
                 double dx = d.px - b.px;
                 double dy = d.py - b.py;
                 double dd = dx * dx + dy * dy;
@@ -1136,8 +1136,8 @@ public class Sect {
     }
 
     void DoFight(Disciple d, double dh, Beast nb) {
-        if (nb == null) { d.act = A.Idle; d.path.Clear(); return; }
-        if (d.health < 25 && !d.Has(Tr.Brave)) { d.act = A.Flee; d.path.Clear(); this.world.PathTo(d.Tile(), World.Idx(this.world.hallX, this.world.hallY), d.path); return; }
+        if (nb == null) { d.act = Act.Idle; d.path.Clear(); return; }
+        if (d.health < 25 && !d.Has(Tr.Brave)) { d.act = Act.Flee; d.path.Clear(); this.world.PathTo(d.Tile(), World.Idx(this.world.hallX, this.world.hallY), d.path); return; }
         double dx = nb.px - d.px;
         double dy = nb.py - d.py;
         double dist = Math.Sqrt(dx * dx + dy * dy);
@@ -1155,8 +1155,8 @@ public class Sect {
                     this.beastsKilled = this.beastsKilled + 1;
                     this.fame = this.fame + 2;
                     d.kills = d.kills + 1;
-                    this.stock[R.Food] = this.stock[R.Food] + (nb.kind == 0 ? 3 : (nb.kind == 1 ? 6 : 15));
-                    if (nb.kind == 2) { this.fame = this.fame + 20; this.stock[R.Herb] = this.stock[R.Herb] + 10; this.Banner(d.name + " 斩杀赤睛妖王！", 1); }
+                    this.stock[Res.Food] = this.stock[Res.Food] + (nb.kind == 0 ? 3 : (nb.kind == 1 ? 6 : 15));
+                    if (nb.kind == 2) { this.fame = this.fame + 20; this.stock[Res.Herb] = this.stock[Res.Herb] + 10; this.Banner(d.name + " 斩杀赤睛妖王！", 1); }
                     d.AddThought("斩妖除魔", d.Has(Tr.Brave) ? 15 : 8, 48);
                     this.Log(d.name + " 斩杀一头" + nb.Name() + "。", 1);
                 }

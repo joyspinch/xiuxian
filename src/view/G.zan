@@ -1,0 +1,229 @@
+using System;
+using System.Collections.Generic;
+using Gui;
+using Game.Kit;
+
+namespace Xx;
+
+// Zan 字符串按 UTF-8 字节索引：中文要按字符切分。
+public class Txt {
+    static int Len(int lead) {
+        if (lead < 0x80) { return 1; }
+        if (lead < 0xE0) { return 2; }
+        if (lead < 0xF0) { return 3; }
+        return 4;
+    }
+    public static List<string> Chars(string s) {
+        List<string> res = new List<string>();
+        int i = 0;
+        while (i < s.Length) {
+            int n = Txt.Len((int)s[i] & 255);
+            if (i + n > s.Length) { n = s.Length - i; }
+            res.Add(s.Substring(i, n));
+            i = i + n;
+        }
+        return res;
+    }
+    public static string First(string s) {
+        if (s == null || s.Length == 0) { return ""; }
+        int n = Txt.Len((int)s[0] & 255);
+        if (n > s.Length) { n = s.Length; }
+        return s.Substring(0, n);
+    }
+    public static int Count(string s) { return Txt.Chars(s).Count; }
+}
+
+// 逻辑坐标（设计稿 1280×720）→ 物理像素的绘图门面。
+// 舞台更宽/更高时设计稿居中，背景铺满整个舞台。
+public class G {
+    public static Canvas c;
+    public static double k = 1.0;    // 逻辑 → 物理缩放
+    public static double tx;         // 物理平移
+    public static double ty;
+    public static double stageW = 1280;
+    public static double stageH = 720;
+    public static double ox;         // 设计稿在舞台中的偏移（逻辑）
+    public static double oy;
+    static double saveTx;
+    static double saveTy;
+
+    public const double W = 1280;
+    public const double H = 720;
+
+    public static void Begin(Canvas canvas, int sw, int sh) {
+        G.c = canvas;
+        G.k = (double)CDraw.vpS / 65536.0;
+        G.stageW = sw;
+        G.stageH = sh;
+        G.ox = Math.Floor((sw - G.W) / 2.0);
+        G.oy = Math.Floor((sh - G.H) / 2.0);
+        G.tx = CDraw.vpX + G.ox * G.k;
+        G.ty = CDraw.vpY + G.oy * G.k;
+    }
+
+    public static int X(double x) { return (int)Math.Floor(G.tx + x * G.k + 0.5); }
+    public static int Y(double y) { return (int)Math.Floor(G.ty + y * G.k + 0.5); }
+    public static int S(double v) {
+        int r = (int)Math.Floor(v * G.k + 0.5);
+        if (v > 0 && r < 1) { r = 1; }
+        return r;
+    }
+
+    // 鼠标（舞台逻辑坐标）→ 设计稿坐标
+    public static double MouseX(int stageX) { return stageX - G.ox; }
+    public static double MouseY(int stageY) { return stageY - G.oy; }
+
+    public static int A(int col, double a) {
+        if (a >= 1.0) { return col; }
+        if (a <= 0.0) { return 0; }
+        int al = (col >> 24) & 255;
+        int na = (int)(al * a);
+        return (na << 24) | (col & 0xFFFFFF);
+    }
+    public static int Lerp(int c0, int c1, double t) {
+        if (t <= 0) { return c0; }
+        if (t >= 1) { return c1; }
+        int a = G.Ch(c0, 24, c1, t);
+        int r = G.Ch(c0, 16, c1, t);
+        int g = G.Ch(c0, 8, c1, t);
+        int b = G.Ch(c0, 0, c1, t);
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+    static int Ch(int c0, int sh, int c1, double t) {
+        int v0 = (c0 >> sh) & 255;
+        int v1 = (c1 >> sh) & 255;
+        return (int)(v0 + (v1 - v0) * t) & 255;
+    }
+
+    public static void Rect(double x, double y, double w, double h, int col) {
+        int px = G.X(x); int py = G.Y(y);
+        G.c.FillRect(px, py, G.X(x + w) - px, G.Y(y + h) - py, col);
+    }
+    public static void RRect(double x, double y, double w, double h, double r, int col) {
+        if (w <= 0 || h <= 0) { return; }
+        int px = G.X(x); int py = G.Y(y);
+        G.c.FillRoundRect(px, py, G.X(x + w) - px, G.Y(y + h) - py, G.S(r), col);
+    }
+    public static void RStroke(double x, double y, double w, double h, double r, int col, double t) {
+        if (w <= 0 || h <= 0) { return; }
+        int px = G.X(x); int py = G.Y(y);
+        G.c.DrawRoundRect(px, py, G.X(x + w) - px, G.Y(y + h) - py, G.S(r), col, G.S(t));
+    }
+    public static void Shadow(double x, double y, double w, double h, double r, double blur, int col) {
+        int px = G.X(x); int py = G.Y(y);
+        G.c.ShadowRoundRect(px, py, G.X(x + w) - px, G.Y(y + h) - py, G.S(r), G.S(blur), col);
+    }
+    public static void VGrad(double x, double y, double w, double h, int top, int bot) {
+        int px = G.X(x); int py = G.Y(y);
+        G.c.FillVGrad(px, py, G.X(x + w) - px, G.Y(y + h) - py, top, bot);
+    }
+    // 圆角竖向渐变（mask 15 = 四角）
+    public static void RGrad(double x, double y, double w, double h, double r, int top, int bot) {
+        if (w <= 0 || h <= 0) { return; }
+        int px = G.X(x); int py = G.Y(y);
+        G.c.FillVGradMask(px, py, G.X(x + w) - px, G.Y(y + h) - py, G.S(r), 15, top, bot);
+    }
+    public static void Circle(double cx, double cy, double r, int col) {
+        if (r <= 0) { return; }
+        G.c.FillCircle(G.X(cx), G.Y(cy), G.S(r), col);
+    }
+    public static void Ring(double cx, double cy, double r, int col, double t) {
+        if (r <= 0) { return; }
+        G.c.DrawCircle(G.X(cx), G.Y(cy), G.S(r), col, G.S(t));
+    }
+    public static void Glow(double cx, double cy, double r, int col, int innerAlpha) {
+        if (r <= 0) { return; }
+        G.c.FillRadial(G.X(cx), G.Y(cy), G.S(r), col, innerAlpha);
+    }
+    public static void Line(double x0, double y0, double x1, double y1, int col, double t) {
+        G.c.DrawLine(G.X(x0), G.Y(y0), G.X(x1), G.Y(y1), col, G.S(t));
+    }
+    public static void Arc(double cx, double cy, double rIn, double rOut, int a0, int a1, int col) {
+        G.c.FillSector(G.X(cx), G.Y(cy), G.S(rIn), G.S(rOut), a0, a1, col);
+    }
+
+    // 实心菱形（逐物理像素行填充）
+    public static void Diamond(double cx, double cy, double r, int col) {
+        int pr = G.S(r);
+        int pcx = G.X(cx);
+        int pcy = G.Y(cy);
+        for (int i = -pr; i <= pr; i = i + 1) {
+            int half = pr - (i < 0 ? -i : i);
+            if (half > 0) { G.c.FillRect(pcx - half, pcy + i, half * 2, 1, col); }
+        }
+    }
+
+    // ---- 文字 ----
+    public static double Measure(string s, double size) {
+        int ps = G.S(size);
+        if (ps <= 0) { return 0; }
+        return Canvas.MeasureText(s, ps) / G.k;
+    }
+    public static void Text(double x, double y, string s, int col, double size, bool bold) {
+        if (s == null || s == "") { return; }
+        if (bold) { G.c.DrawTextBold(G.X(x), G.Y(y), s, col, G.S(size)); }
+        else { G.c.DrawText(G.X(x), G.Y(y), s, col, G.S(size)); }
+    }
+    // (cx, cy) 为文字视觉中心
+    public static void TextC(double cx, double cy, string s, int col, double size, bool bold) {
+        if (s == null || s == "") { return; }
+        double w = G.Measure(s, size);
+        G.Text(cx - w / 2.0, cy - size * 0.62, s, col, size, bold);
+    }
+    public static void TextR(double rx, double cy, string s, int col, double size, bool bold) {
+        double w = G.Measure(s, size);
+        G.Text(rx - w, cy - size * 0.62, s, col, size, bold);
+    }
+    public static void TextL(double x, double cy, string s, int col, double size, bool bold) {
+        G.Text(x, cy - size * 0.62, s, col, size, bold);
+    }
+    // 带描影的居中字
+    public static void TextShadowC(double cx, double cy, string s, int col, double size, int shadow, double off) {
+        G.TextC(cx + off, cy + off, s, shadow, size, true);
+        G.TextC(cx, cy, s, col, size, true);
+    }
+    // 简单按宽度自动换行（逐字）
+    public static double TextWrap(double x, double y, double maxW, string s, int col, double size, double lineH) {
+        string line = "";
+        double yy = y;
+        List<string> chars = Txt.Chars(s);
+        for (int i = 0; i < chars.Count; i = i + 1) {
+            string ch = chars[i];
+            string trial = line + ch;
+            if (G.Measure(trial, size) > maxW && line != "") {
+                G.Text(x, yy, line, col, size, false);
+                yy = yy + lineH;
+                line = ch;
+            } else {
+                line = trial;
+            }
+        }
+        if (line != "") { G.Text(x, yy, line, col, size, false); yy = yy + lineH; }
+        return yy;
+    }
+
+    // ---- 离屏图层：缩放/旋转/整体透明 ----
+    // 以 (cx, cy) 为中心、w×h 的逻辑盒子开层；之后的绘制使用盒内局部坐标 (0..w, 0..h)。
+    public static bool PushBox(double cx, double cy, double w, double h, double scale, double angle, double opacity) {
+        double pad = 24;
+        int pw = G.S(w + pad * 2);
+        int ph = G.S(h + pad * 2);
+        int px = G.X(cx) - pw / 2;
+        int py = G.Y(cy) - ph / 2;
+        int op = (int)(opacity * 1000);
+        if (op < 0) { op = 0; }
+        if (op > 1000) { op = 1000; }
+        bool ok = G.c.PushLayer(px, py, pw, ph, op, (int)(scale * 1000), (int)Math.Round(angle));
+        if (!ok) { return false; }
+        G.saveTx = G.tx;
+        G.saveTy = G.ty;
+        G.tx = pad * G.k;
+        G.ty = pad * G.k;
+        return true;
+    }
+    public static void PopBox() {
+        G.c.PopLayer();
+        G.tx = G.saveTx;
+        G.ty = G.saveTy;
+    }
+}

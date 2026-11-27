@@ -39,7 +39,7 @@ public class Sim {
                 // 每年打一行进度
                 if (s.Year() - 1 > mid) {
                     mid = s.Year() - 1;
-                    Console.WriteLine("    [" + Convert.ToString(seed) + " 第" + Convert.ToString(mid) + "年末] 人数 " + Convert.ToString(s.ActiveCount()) + " 粮 " + Convert.ToString(s.stock[R.Food]) + " 木 " + Convert.ToString(s.stock[R.Wood]) + " 石 " + Convert.ToString(s.stock[R.Stone]) + " 草 " + Convert.ToString(s.stock[R.Herb]) + " 丹 " + Convert.ToString(s.pillsMade) + " 器 " + Convert.ToString(s.artifactsMade) + " 兽潮 " + Convert.ToString(s.raids));
+                    Console.WriteLine("    [" + Convert.ToString(seed) + " 第" + Convert.ToString(mid) + "年末] 人数 " + Convert.ToString(s.ActiveCount()) + " 粮 " + Convert.ToString(s.stock[Res.Food]) + " 木 " + Convert.ToString(s.stock[Res.Wood]) + " 石 " + Convert.ToString(s.stock[Res.Stone]) + " 草 " + Convert.ToString(s.stock[Res.Herb]) + " 丹 " + Convert.ToString(s.pillsMade) + " 器 " + Convert.ToString(s.artifactsMade) + " 兽潮 " + Convert.ToString(s.raids));
                 }
             }
             int maxLv = 0;

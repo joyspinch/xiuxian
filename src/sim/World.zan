@@ -16,7 +16,7 @@ public class Building {
     public int craft = -1;       // 丹房/器坊当前产物
     public double craftT;
     public Building(int id, int kind, int x, int y) { this.id = id; this.kind = kind; this.x = x; this.y = y; }
-    public bool IsStorage() { return this.built && (this.kind == B.Hall || this.kind == B.Store); }
+    public bool IsStorage() { return this.built && (this.kind == Bld.Hall || this.kind == Bld.Store); }
 }
 
 // 地图：地形、灵气、风水、建筑、寻路
@@ -61,7 +61,7 @@ public class World {
 
     public bool Passable(int i) {
         int t = this.tile[i];
-        return t != T.Water && t != T.Mountain && t != T.Rock && t != T.Tree;
+        return t != Ter.Water && t != Ter.Mountain && t != Ter.Rock && t != Ter.Tree;
     }
 
     // ---------------- 生成 ----------------
@@ -105,16 +105,16 @@ public class World {
                 double hgt = World.Fbm(x * 0.12, y * 0.12, s) + (1.0 - (double)y / H) * 0.55 - 0.25;
                 double veg = World.Fbm(x * 0.18 + 40, y * 0.18, s + 3);
                 double rock = World.Fbm(x * 0.3 + 80, y * 0.3, s + 5);
-                int t = T.Grass;
-                if (hgt > 0.78) { t = T.Mountain; }
-                else if (hgt > 0.66 && rock > 0.52) { t = T.Rock; }
-                else if (rock > 0.70) { t = T.Rock; }
-                else if (veg > 0.60) { t = T.Tree; }
-                else if (veg > 0.52 && World.Hash(x, y, s + 9) > 0.55) { t = T.Tree; }
-                else if (World.Hash(x, y, s + 11) > 0.965) { t = T.Herb; }
+                int t = Ter.Grass;
+                if (hgt > 0.78) { t = Ter.Mountain; }
+                else if (hgt > 0.68 && rock > 0.58) { t = Ter.Rock; }
+                else if (rock > 0.74 && World.Hash(x, y, s + 23) > 0.35) { t = Ter.Rock; }
+                else if (veg > 0.60) { t = Ter.Tree; }
+                else if (veg > 0.52 && World.Hash(x, y, s + 9) > 0.55) { t = Ter.Tree; }
+                else if (World.Hash(x, y, s + 11) > 0.965) { t = Ter.Herb; }
                 int dx = x - riverX[y];
                 if (dx < 0) { dx = -dx; }
-                if (dx <= 0 || (dx == 1 && World.Hash(x, y, s + 17) > 0.6)) { if (t != T.Mountain) { t = T.Water; } }
+                if (dx <= 0 || (dx == 1 && World.Hash(x, y, s + 17) > 0.6)) { if (t != Ter.Mountain) { t = Ter.Water; } }
                 this.tile[i] = t;
             }
         }
@@ -146,7 +146,7 @@ public class World {
             for (int j = 0; j < 4; j = j + 1) {
                 int hx = (int)ex[k] + rng.Range(5) - 2;
                 int hy = (int)ey[k] + rng.Range(5) - 2;
-                if (World.In(hx, hy) && this.tile[World.Idx(hx, hy)] == T.Grass) { this.tile[World.Idx(hx, hy)] = T.Herb; }
+                if (World.In(hx, hy) && this.tile[World.Idx(hx, hy)] == Ter.Grass) { this.tile[World.Idx(hx, hy)] = Ter.Herb; }
             }
         }
         // 大殿：地图中下部离河远一点、周围空地多的格子
@@ -158,8 +158,8 @@ public class World {
                 for (int oy = -3; oy <= 3; oy = oy + 1) {
                     for (int ox = -3; ox <= 3; ox = ox + 1) {
                         int t = this.tile[World.Idx(x + ox, y + oy)];
-                        if (t == T.Grass) { sc = sc + 1; }
-                        if (t == T.Water) { sc = sc - 1.5; }
+                        if (t == Ter.Grass) { sc = sc + 1; }
+                        if (t == Ter.Water) { sc = sc - 1.5; }
                     }
                 }
                 sc = sc - Math.Abs(x - W / 2) * 0.3 + World.Hash(x, y, s) * 2;
@@ -171,10 +171,10 @@ public class World {
         for (int oy = -2; oy <= 2; oy = oy + 1) {
             for (int ox = -2; ox <= 2; ox = ox + 1) {
                 int i = World.Idx(this.hallX + ox, this.hallY + oy);
-                if (this.tile[i] != T.Water) { this.tile[i] = T.Grass; }
+                if (this.tile[i] != Ter.Water) { this.tile[i] = Ter.Grass; }
             }
         }
-        Building h = this.Place(B.Hall, this.hallX, this.hallY);
+        Building h = this.Place(Bld.Hall, this.hallX, this.hallY);
         h.built = true;
         this.Recompute();
     }
@@ -184,7 +184,7 @@ public class World {
         if (!World.In(x, y)) { return false; }
         int i = World.Idx(x, y);
         if (this.bAt[i] >= 0) { return false; }
-        return this.tile[i] == T.Grass || this.tile[i] == T.Stump || this.tile[i] == T.Picked;
+        return this.tile[i] == Ter.Grass || this.tile[i] == Ter.Stump || this.tile[i] == Ter.Picked;
     }
     public Building Place(int kind, int x, int y) {
         Building b = new Building(this.nextBid, kind, x, y);
@@ -192,7 +192,7 @@ public class World {
         this.buildings.Add(b);
         int i = World.Idx(x, y);
         this.bAt[i] = b.id;
-        if (this.tile[i] != T.Grass) { this.tile[i] = T.Grass; }
+        if (this.tile[i] != Ter.Grass) { this.tile[i] = Ter.Grass; }
         return b;
     }
     public Building ById(int id) {
@@ -226,7 +226,7 @@ public class World {
         for (int i = 0; i < W * H; i = i + 1) { this.qi[i] = this.baseQi[i]; }
         for (int k = 0; k < this.buildings.Count; k = k + 1) {
             Building b = this.buildings[k];
-            if (!b.built || b.kind != B.Array) { continue; }
+            if (!b.built || b.kind != Bld.Array) { continue; }
             for (int oy = -3; oy <= 3; oy = oy + 1) {
                 for (int ox = -3; ox <= 3; ox = ox + 1) {
                     int x = b.x + ox;
@@ -249,14 +249,14 @@ public class World {
                         if (!World.In(xx, yy)) { continue; }
                         int i = World.Idx(xx, yy);
                         int t = this.tile[i];
-                        if (t == T.Water) { cnt[2] = cnt[2] + 1; }
-                        else if (t == T.Tree || t == T.Herb) { cnt[1] = cnt[1] + 1; }
-                        else if (t == T.Mountain) { cnt[4] = cnt[4] + 1; }
-                        else if (t == T.Rock) { cnt[0] = cnt[0] + 1; }
+                        if (t == Ter.Water) { cnt[2] = cnt[2] + 1; }
+                        else if (t == Ter.Tree || t == Ter.Herb) { cnt[1] = cnt[1] + 1; }
+                        else if (t == Ter.Mountain) { cnt[4] = cnt[4] + 1; }
+                        else if (t == Ter.Rock) { cnt[0] = cnt[0] + 1; }
                         if (this.bAt[i] >= 0) {
                             Building b = this.ById(this.bAt[i]);
                             if (b != null && b.built) {
-                                int be = B.Element(b.kind);
+                                int be = Bld.Element(b.kind);
                                 if (be >= 0) { cnt[be] = cnt[be] + 3; }
                             }
                         }
@@ -326,7 +326,7 @@ public class World {
             if (b == null) { return false; }
             if (arg >= 0 && b.kind != arg) {
                 // 库房与大殿都能当存储
-                if (!(arg == B.Store && b.kind == B.Hall)) { return false; }
+                if (!(arg == Bld.Store && b.kind == Bld.Hall)) { return false; }
             }
             if (arg2 == 0) { return b.built && b.user < 0; }
             if (arg2 == 1) { return !b.built && b.user < 0; }
@@ -363,16 +363,16 @@ public class World {
         bool changed = false;
         for (int i = 0; i < W * H; i = i + 1) {
             int t = this.tile[i];
-            if (t == T.Stump || t == T.Picked) {
+            if (t == Ter.Stump || t == Ter.Picked) {
                 this.regrow[i] = this.regrow[i] - dh * (winter ? 0.3 : 1.0);
                 if (this.regrow[i] <= 0) {
-                    if (this.bAt[i] < 0) { this.tile[i] = t == T.Stump ? T.Tree : T.Herb; changed = true; }
+                    if (this.bAt[i] < 0) { this.tile[i] = t == Ter.Stump ? Ter.Tree : Ter.Herb; changed = true; }
                 }
             }
         }
         for (int k = 0; k < this.buildings.Count; k = k + 1) {
             Building b = this.buildings[k];
-            if (b.kind == B.Field && b.built && b.sown && !winter) {
+            if (b.kind == Bld.Field && b.built && b.sown && !winter) {
                 b.growth = b.growth + dh / 72.0;
                 if (b.growth > 1) { b.growth = 1; }
             }

@@ -11,7 +11,7 @@ public class Thought {
 }
 
 // 活动
-public class A {
+public class Act {
     public const int Idle = 0;
     public const int Wander = 1;
     public const int Eat = 2;
@@ -59,7 +59,7 @@ public class Disciple {
     public int rootCount;
     public int mainElem;
     public List<int> traits = new List<int>();
-    public int job = J.Gather;
+    public int job = Job.Gather;
 
     public int level;
     public double qi;
@@ -81,7 +81,7 @@ public class Disciple {
     public double px;
     public double py;
     public List<int> path = new List<int>();
-    public int act = A.Idle;
+    public int act = Act.Idle;
     public int actTarget = -1;     // 格子索引或建筑 id
     public double actTime;
     public int carry = -1;

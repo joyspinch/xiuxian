@@ -1,0 +1,490 @@
+using System;
+using System.Collections.Generic;
+using Gui;
+
+namespace Xx;
+
+// 程序化水墨美术：米点山、湿墨树、淡彩水、朱印。零贴图。
+public class Art {
+    public const int Paper = 0xFFEDE4D0;
+    public const int PaperDark = 0xFFE0D3B8;
+    public const int Ink = 0xFF26221E;
+    public const int InkMid = 0xFF5A534B;
+    public const int InkLight = 0xFF8F877B;
+    public const int Red = 0xFFB4302A;
+    public const int RedDark = 0xFF7E1E1A;
+    public const int Jade = 0xFF4F8C7A;
+    public const int Qi = 0xFF7FD6D0;
+    public const int Gold = 0xFFC9A24A;
+
+    public static double MX = 8;
+    public static double MY = 52;
+    public const double TS = 20;
+
+    public static double SX(double tx) { return Art.MX + tx * TS; }
+    public static double SY(double ty) { return Art.MY + ty * TS; }
+
+    public static int ElemColor(int e) {
+        if (e == 0) { return 0xFFE6E0CE; }
+        if (e == 1) { return 0xFF4E8A5A; }
+        if (e == 2) { return 0xFF2E4A66; }
+        if (e == 3) { return 0xFFC0392B; }
+        if (e == 4) { return 0xFFB0873A; }
+        return Art.InkLight;
+    }
+    public static int ResColor(int r) {
+        if (r == Res.Food) { return 0xFFD8B45A; }
+        if (r == Res.Wood) { return 0xFF7A5A3A; }
+        if (r == Res.Stone) { return 0xFF8A8A88; }
+        if (r == Res.Herb) { return 0xFF4FA07A; }
+        if (r == Res.Artifact) { return 0xFF6B8FB8; }
+        return Art.Red;
+    }
+
+    public static double H(int x, int y, int s) {
+        int h = x * 374761393 + y * 668265263 + s * 1442695041;
+        h = (h ^ (h >> 13)) * 1274126177;
+        h = h ^ (h >> 16);
+        return (double)(h & 0xFFFF) / 65535.0;
+    }
+
+    // ---------------- 底纸 ----------------
+    public static void PaperBg(double w, double h) {
+        G.Rect(-G.ox, -G.oy, G.stageW, G.stageH, Art.Paper);
+        for (int i = 0; i < 14; i = i + 1) {
+            double x = Art.H(i, 1, 5) * w;
+            double y = Art.H(i, 2, 5) * h;
+            double r = 80 + Art.H(i, 3, 5) * 220;
+            G.Glow(x, y, r, 0xFFC8B89A, 26);
+        }
+    }
+
+    // 印章：方形朱印 + 白字
+    public static void Seal(double cx, double cy, double s, string txt) {
+        G.RRect(cx - s / 2, cy - s / 2, s, s, s * 0.12, Art.Red);
+        G.RStroke(cx - s / 2 + s * 0.08, cy - s / 2 + s * 0.08, s * 0.84, s * 0.84, s * 0.08, 0xC0F4E6D6, Math.Max(1, s * 0.05));
+        G.TextC(cx, cy + s * 0.04, txt, 0xFFF6EBDD, s * 0.62, true);
+    }
+
+    // 墨笔横（两端渐淡）
+    public static void Brush(double x0, double y, double x1, double t, int col) {
+        G.RRect(x0, y - t / 2, x1 - x0, t, t / 2, col);
+        G.Circle(x0 + t * 0.3, y, t * 0.6, G.A(col, 0.6));
+    }
+
+    // ---------------- 地形 ----------------
+    public static void Terrain(Sect s, double clock, bool overlay) {
+        World w = s.world;
+        int season = s.Season();
+        // 第一遍：地面纹理、水
+        for (int y = 0; y < World.H; y = y + 1) {
+            for (int x = 0; x < World.W; x = x + 1) {
+                int t = w.tile[World.Idx(x, y)];
+                double sx = Art.SX(x);
+                double sy = Art.SY(y);
+                if (t == Ter.Water) {
+                    G.Rect(sx, sy, TS, TS, 0xFFB4C4C0);
+                    double ph = clock * 0.6 + x * 0.7 + y * 1.3;
+                    double o = (ph - Math.Floor(ph)) * 8;
+                    G.Line(sx + 2 + o, sy + 6, sx + 9 + o, sy + 6, 0x70FFFFFF, 1);
+                    G.Line(sx + 8 - o * 0.5, sy + 14, sx + 15 - o * 0.5, sy + 14, 0x50FFFFFF, 1);
+                    // 岸边墨线
+                    if (y > 0 && w.tile[World.Idx(x, y - 1)] != Ter.Water && w.tile[World.Idx(x, y - 1)] != Ter.Mountain) { G.Rect(sx, sy, TS, 1.5, 0x605A534B); }
+                    if (x > 0 && w.tile[World.Idx(x - 1, y)] != Ter.Water) { G.Rect(sx, sy, 1.5, TS, 0x505A534B); }
+                    if (x < World.W - 1 && w.tile[World.Idx(x + 1, y)] != Ter.Water) { G.Rect(sx + TS - 1.5, sy, 1.5, TS, 0x505A534B); }
+                } else if (t == Ter.Grass || t == Ter.Stump || t == Ter.Picked) {
+                    double hv = Art.H(x, y, 1);
+                    if (hv > 0.62) {
+                        double gx = sx + 4 + Art.H(x, y, 2) * 12;
+                        double gy = sy + 6 + Art.H(x, y, 3) * 10;
+                        int gc = season == 3 ? 0x30605850 : (season == 2 ? 0x50907040 : 0x506A7A50);
+                        G.Line(gx, gy, gx - 2, gy - 4, gc, 1);
+                        G.Line(gx + 2, gy, gx + 3, gy - 5, gc, 1);
+                    }
+                    if (t == Ter.Stump) {
+                        G.RRect(sx + 7, sy + 11, 7, 4, 2, 0xFF7A5A3A);
+                        G.RRect(sx + 8, sy + 11, 5, 2, 1, 0xFFB89A6A);
+                    } else if (t == Ter.Picked) {
+                        G.Circle(sx + 7, sy + 12, 1.2, 0x804FA07A);
+                        G.Circle(sx + 12, sy + 10, 1.2, 0x804FA07A);
+                    }
+                }
+            }
+        }
+        // 灵气辉光
+        if (!overlay) {
+            for (int y = 0; y < World.H; y = y + 1) {
+                for (int x = 0; x < World.W; x = x + 1) {
+                    int i = World.Idx(x, y);
+                    double q = w.qi[i];
+                    if (q > 1.1 && ((x + y) & 1) == 0) {
+                        int a = (int)((q - 1.1) * 34 + 6 + Math.Sin(clock * 1.5 + x * 0.9 + y * 0.6) * 6);
+                        if (a > 70) { a = 70; }
+                        G.Glow(Art.SX(x) + 10, Art.SY(y) + 10, 22, Art.Qi, a);
+                    }
+                }
+            }
+        }
+        // 第二遍：立体物（山、石、树、灵草），自上而下
+        for (int y = 0; y < World.H; y = y + 1) {
+            for (int x = 0; x < World.W; x = x + 1) {
+                int t = w.tile[World.Idx(x, y)];
+                double cx = Art.SX(x) + 10;
+                double cy = Art.SY(y) + 10;
+                if (t == Ter.Mountain) { Art.Mountain(w, x, y, cx, cy, season); }
+                else if (t == Ter.Rock) { Art.Rock(x, y, cx, cy, season); }
+                else if (t == Ter.Tree) { Art.Tree(x, y, cx, cy, season, clock); }
+                else if (t == Ter.Herb) { Art.Herb(x, y, cx, cy, clock); }
+            }
+        }
+        if (overlay) { Art.QiOverlay(s); }
+    }
+
+    // 米点皴：一簇由深到浅的墨点
+    static void Mountain(World w, int x, int y, double cx, double cy, int season) {
+        int nb = 0;
+        for (int oy = -1; oy <= 1; oy = oy + 1) {
+            for (int ox = -1; ox <= 1; ox = ox + 1) {
+                int xx = x + ox;
+                int yy = y + oy;
+                if (World.In(xx, yy) && w.tile[World.Idx(xx, yy)] == Ter.Mountain) { nb = nb + 1; }
+            }
+        }
+        double depth = nb / 9.0;
+        G.Glow(cx, cy, 17, Art.InkMid, (int)(25 + depth * 35));
+        int dots = 3 + (int)(depth * 4);
+        for (int k = 0; k < dots; k = k + 1) {
+            double dx = (Art.H(x, y, 10 + k) - 0.5) * 16;
+            double dy = (Art.H(x, y, 20 + k) - 0.5) * 14 - 2;
+            double r = 2.5 + Art.H(x, y, 30 + k) * 3.5 + depth * 1.5;
+            int a = (int)(50 + depth * 110 * Art.H(x, y, 40 + k));
+            if (a > 190) { a = 190; }
+            G.Circle(cx + dx, cy + dy, r, (a << 24) | 0x2A2622);
+        }
+        if (season == 3) {
+            G.Circle(cx + (Art.H(x, y, 7) - 0.5) * 10, cy - 5, 3, 0xC0FFFFFF);
+            G.Circle(cx + (Art.H(x, y, 8) - 0.5) * 10, cy - 2, 2.2, 0xA0FFFFFF);
+        }
+    }
+    static void Rock(int x, int y, double cx0, double cy0, int season) {
+        double cx = cx0 + (Art.H(x, y, 34) - 0.5) * 5;
+        double cy = cy0 + (Art.H(x, y, 35) - 0.5) * 4;
+        double w = 13 + Art.H(x, y, 4) * 4;
+        double h = 10 + Art.H(x, y, 5) * 4;
+        G.RRect(cx - w / 2 + 1.5, cy - h / 2 + 2, w, h, 4, 0x40000000);
+        G.RRect(cx - w / 2, cy - h / 2, w, h, 4, 0xFF8D877C);
+        G.RRect(cx - w / 2 + 2, cy - h / 2 + 1.5, w * 0.55, h * 0.4, 3, 0xFFB0A99B);
+        G.RStroke(cx - w / 2, cy - h / 2, w, h, 4, 0xC026221E, 1.2);
+        G.Line(cx - 1, cy - h / 2 + 2, cx + 2, cy + 1, 0xA026221E, 1);
+        if (season == 3) { G.RRect(cx - w / 2 + 1, cy - h / 2, w - 2, 3, 2, 0xE0FFFFFF); }
+    }
+    static void Tree(int x, int y, double cx0, double cy0, int season, double clock) {
+        double cx = cx0 + (Art.H(x, y, 31) - 0.5) * 7;
+        double cy = cy0 + (Art.H(x, y, 32) - 0.5) * 5;
+        if (Art.H(x, y, 33) > 0.7) { Art.Pine(x, y, cx, cy, season, clock); return; }
+        double sway = Math.Sin(clock * 1.2 + x * 0.7) * 0.8;
+        G.Circle(cx + 1, cy + 7, 5, 0x30000000);
+        G.Line(cx, cy + 8, cx + sway * 0.5, cy - 1, Art.Ink, 2);
+        int c1 = 0xB0304A3A;
+        int c2 = 0x90466A4E;
+        if (season == 2) { c1 = 0xB05A4A2A; c2 = 0x90A0702A; }
+        if (season == 3) { c1 = 0x90504A44; c2 = 0x70807870; }
+        if (season == 0) { c2 = 0x9060905A; }
+        double r = 5.5 + Art.H(x, y, 6) * 2;
+        G.Circle(cx - 3 + sway, cy - 3, r, c1);
+        G.Circle(cx + 3 + sway, cy - 4, r * 0.9, c1);
+        G.Circle(cx + sway, cy - 7, r * 0.85, c2);
+        G.Circle(cx - 1 + sway, cy - 5, r * 0.5, 0x30FFFFFF);
+        if (season == 3) {
+            G.Circle(cx - 2 + sway, cy - 9, 2.2, 0xE0FFFFFF);
+            G.Circle(cx + 4 + sway, cy - 6, 1.8, 0xD0FFFFFF);
+        }
+        if (season == 0 && Art.H(x, y, 9) > 0.6) {
+            G.Circle(cx + 3 + sway, cy - 8, 1.5, 0xE0E8A0B0);
+            G.Circle(cx - 4 + sway, cy - 4, 1.3, 0xE0E8A0B0);
+        }
+    }
+    static void Pine(int x, int y, double cx, double cy, int season, double clock) {
+        double sway = Math.Sin(clock * 1.1 + x * 0.5) * 0.6;
+        G.Circle(cx + 1, cy + 7, 4.5, 0x30000000);
+        G.Line(cx, cy + 8, cx + sway * 0.4, cy - 10, Art.Ink, 1.6);
+        int c = season == 3 ? 0xA0484440 : 0xC0223A30;
+        for (int k = 0; k < 4; k = k + 1) {
+            double yy = cy + 4 - k * 4.2;
+            double hw = 7.5 - k * 1.6;
+            G.RRect(cx - hw + sway * k * 0.3, yy - 1.6, hw * 2, 3.2, 1.6, c);
+            if (season == 3) { G.RRect(cx - hw + 1 + sway * k * 0.3, yy - 1.6, hw * 2 - 2, 1.2, 0.6, 0xD0FFFFFF); }
+        }
+    }
+    static void Herb(int x, int y, double cx, double cy, double clock) {
+        double p = 0.5 + 0.5 * Math.Sin(clock * 2.2 + x + y);
+        G.Glow(cx, cy, 10, Art.Qi, (int)(30 + p * 40));
+        G.Line(cx, cy + 6, cx - 4, cy - 1, 0xFF3E7A5A, 1.5);
+        G.Line(cx, cy + 6, cx + 4, cy - 2, 0xFF3E7A5A, 1.5);
+        G.Line(cx, cy + 6, cx, cy - 3, 0xFF3E7A5A, 1.5);
+        G.Circle(cx, cy - 4, 2, 0xFF9FE8D8);
+        G.Circle(cx - 4, cy - 2, 1.5, 0xFFE8D27A);
+    }
+
+    // 风水图：灵气热度 + 五行色点
+    static void QiOverlay(Sect s) {
+        World w = s.world;
+        for (int y = 0; y < World.H; y = y + 1) {
+            for (int x = 0; x < World.W; x = x + 1) {
+                int i = World.Idx(x, y);
+                double q = w.qi[i];
+                double t = q / 3.0;
+                if (t > 1) { t = 1; }
+                int col = t < 0.5 ? G.Lerp(0xFF3A4A6A, 0xFF4FB8B0, t * 2) : G.Lerp(0xFF4FB8B0, 0xFFF0D060, (t - 0.5) * 2);
+                G.Rect(Art.SX(x), Art.SY(y), TS, TS, G.A(col, 0.55));
+                int e = w.elem[i];
+                if (e >= 0 && ((x + y) % 2 == 0)) {
+                    G.Circle(Art.SX(x) + 10, Art.SY(y) + 10, 2.6, Art.ElemColor(e));
+                    G.Ring(Art.SX(x) + 10, Art.SY(y) + 10, 2.6, 0x80000000, 0.8);
+                }
+            }
+        }
+    }
+
+    // ---------------- 建筑 ----------------
+    public static void Building(Building b, Sect s, double clock, bool hover) {
+        double cx = Art.SX(b.x) + 10;
+        double cy = Art.SY(b.y) + 10;
+        double alpha = b.built ? 1.0 : 0.45;
+        if (!b.built) {
+            G.RStroke(cx - 9, cy - 9, 18, 18, 2, 0xA026221E, 1);
+            double p = b.progress / Bld.Work(b.kind);
+            G.Rect(cx - 9, cy + 10, 18, 2.5, 0x60000000);
+            G.Rect(cx - 9, cy + 10, 18 * p, 2.5, Art.Jade);
+        }
+        if (b.kind == Bld.Field) {
+            int col = 0xFF9A7A50;
+            G.RRect(cx - 9, cy - 8, 18, 16, 2, G.A(col, alpha));
+            if (b.built) {
+                int crop = b.sown ? G.Lerp(0xFF7AA05A, 0xFFE0B84A, b.growth) : 0xFF6A5030;
+                double hgt = b.sown ? 1 + b.growth * 4 : 1;
+                for (int k = 0; k < 4; k = k + 1) {
+                    double yy = cy - 5 + k * 4;
+                    G.Rect(cx - 7, yy, 14, 1.2, 0x60402A18);
+                    if (b.sown) {
+                        for (int j = 0; j < 4; j = j + 1) { G.Line(cx - 6 + j * 4, yy, cx - 6 + j * 4, yy - hgt, crop, 1.4); }
+                    }
+                }
+                if (b.sown && b.growth >= 1) { G.Glow(cx, cy, 14, Art.Gold, 50); }
+            }
+            Art.MiniSeal(cx + 8, cy - 8, "田", alpha);
+            return;
+        }
+        if (b.kind == Bld.Array) {
+            double rot = clock * 0.8;
+            int ring = G.A(Art.Ink, alpha * 0.8);
+            G.Ring(cx, cy, 9, ring, 1.2);
+            G.Ring(cx, cy, 5.5, G.A(Art.Red, alpha), 1);
+            if (b.built) {
+                G.Glow(cx, cy, 30, Art.Qi, (int)(50 + 20 * Math.Sin(clock * 2)));
+                for (int k = 0; k < 8; k = k + 1) {
+                    double a = rot + k * Math.PI / 4;
+                    G.Circle(cx + Math.Cos(a) * 9, cy + Math.Sin(a) * 9, 1.6, k % 2 == 0 ? Art.Red : Art.Ink);
+                }
+                G.Circle(cx, cy, 2.2, Art.Qi);
+            }
+            return;
+        }
+        if (b.kind == Bld.Alchemy) {
+            G.Circle(cx + 1, cy + 7, 7, G.A(0x40000000, alpha));
+            G.Line(cx - 5, cy + 2, cx - 6, cy + 8, G.A(Art.Ink, alpha), 1.5);
+            G.Line(cx + 5, cy + 2, cx + 6, cy + 8, G.A(Art.Ink, alpha), 1.5);
+            G.Circle(cx, cy, 7, G.A(0xFF8A6A3A, alpha));
+            G.Circle(cx - 2, cy - 2, 3, G.A(0x60FFFFFF, alpha));
+            G.RRect(cx - 5, cy - 9, 10, 3, 1, G.A(Art.Ink, alpha));
+            G.RRect(cx - 1.5, cy - 12, 3, 3, 1, G.A(Art.Ink, alpha));
+            if (b.built && b.craft >= 0) {
+                G.Glow(cx, cy + 6, 12, 0xFFFF8A3A, (int)(80 + 40 * Math.Sin(clock * 9)));
+                for (int k = 0; k < 3; k = k + 1) {
+                    double ph = clock * 0.7 + k * 0.33;
+                    ph = ph - Math.Floor(ph);
+                    G.Circle(cx + Math.Sin(ph * 6 + k) * 3, cy - 12 - ph * 14, 2 + ph * 3, G.A(0xFFB0A898, 0.6 * (1 - ph)));
+                }
+                Art.CraftBar(cx, cy, b.craftT / Sect.RecipeTime(b.craft));
+            }
+            Art.MiniSeal(cx + 8, cy - 8, "丹", alpha);
+            return;
+        }
+        if (b.kind == Bld.Forge) {
+            G.RRect(cx - 8, cy - 1, 16, 8, 2, G.A(0xFF4A4642, alpha));
+            G.RRect(cx - 6, cy - 6, 12, 6, 2, G.A(0xFF6A6460, alpha));
+            G.Rect(cx - 2, cy - 11, 4, 6, G.A(Art.Ink, alpha));
+            if (b.built && b.craft >= 0) {
+                G.Glow(cx, cy - 2, 12, 0xFFFFB04A, (int)(70 + 40 * Math.Sin(clock * 11)));
+                for (int k = 0; k < 4; k = k + 1) {
+                    double ph = clock * 2.3 + k * 0.25;
+                    ph = ph - Math.Floor(ph);
+                    G.Circle(cx + (k - 1.5) * 3 * ph * 2, cy - 4 - ph * 9, 1, G.A(0xFFFFD070, 1 - ph));
+                }
+                Art.CraftBar(cx, cy, b.craftT / Sect.RecipeTime(b.craft));
+            }
+            Art.MiniSeal(cx + 8, cy - 8, "器", alpha);
+            return;
+        }
+        // 亭阁类：大殿、寝舍、静室、库房
+        double sc = b.kind == Bld.Hall ? 1.7 : 1.0;
+        Art.Pavilion(cx, cy, sc, alpha, b.kind == Bld.Medit ? 0xFFF4EEDF : 0xFFEDE2C8);
+        if (b.kind == Bld.Medit && b.built) {
+            G.Circle(cx, cy + 5, 3.5, G.A(0xFFB89A5A, alpha));
+            if (b.user >= 0) { G.Glow(cx, cy, 16, Art.Qi, 60); }
+        }
+        if (b.kind == Bld.Dorm && b.built && b.user >= 0) { G.Glow(cx, cy + 2, 10, 0xFFFFD080, 40); }
+        Art.MiniSeal(cx + 8 * sc, cy - 8 * sc, Bld.Glyph(b.kind), alpha);
+    }
+
+    static void CraftBar(double cx, double cy, double p) {
+        if (p > 1) { p = 1; }
+        G.Rect(cx - 9, cy + 10, 18, 2.5, 0x60000000);
+        G.Rect(cx - 9, cy + 10, 18 * p, 2.5, Art.Gold);
+    }
+
+    public static void MiniSeal(double cx, double cy, string g, double alpha) {
+        G.RRect(cx - 4.5, cy - 4.5, 9, 9, 1.5, G.A(Art.Red, alpha));
+        G.TextC(cx, cy + 0.5, g, G.A(0xFFF6EBDD, alpha), 7, true);
+    }
+
+    // 飞檐小亭：台基、白墙、朱柱、墨顶
+    public static void Pavilion(double cx, double cy, double s, double alpha, int wall) {
+        G.RRect(cx - 10 * s, cy + 5 * s, 20 * s, 4 * s, 1, G.A(0x50000000, alpha));
+        G.Rect(cx - 9 * s, cy + 4 * s, 18 * s, 3 * s, G.A(0xFFA8A090, alpha));
+        G.Rect(cx - 7 * s, cy - 2 * s, 14 * s, 6 * s, G.A(wall, alpha));
+        G.Rect(cx - 7 * s, cy - 2 * s, 1.8 * s, 6 * s, G.A(Art.Red, alpha));
+        G.Rect(cx + 5.2 * s, cy - 2 * s, 1.8 * s, 6 * s, G.A(Art.Red, alpha));
+        G.Rect(cx - 1.5 * s, cy + 0.5 * s, 3 * s, 3.5 * s, G.A(Art.InkMid, alpha));
+        // 屋顶：逐层加宽，两端起翘
+        G.RRect(cx - 11 * s, cy - 4.5 * s, 22 * s, 2.6 * s, 1.2 * s, G.A(Art.Ink, alpha));
+        G.RRect(cx - 8.5 * s, cy - 7 * s, 17 * s, 3 * s, 1.5 * s, G.A(Art.Ink, alpha));
+        G.RRect(cx - 5.5 * s, cy - 9 * s, 11 * s, 2.5 * s, 1.2 * s, G.A(Art.InkMid, alpha));
+        G.Circle(cx - 11 * s, cy - 5.2 * s, 1.4 * s, G.A(Art.Ink, alpha));
+        G.Circle(cx + 11 * s, cy - 5.2 * s, 1.4 * s, G.A(Art.Ink, alpha));
+        G.Rect(cx - 9 * s, cy - 4.6 * s, 18 * s, 0.6 * s, G.A(0x60FFFFFF, alpha));
+    }
+
+    // ---------------- 人物 ----------------
+    public static void DiscipleFig(Disciple d, double clock, bool sel, bool hover) {
+        double cx = Art.SX(d.px);
+        double cy = Art.SY(d.py);
+        bool sitting = (d.act == Act.Cultivate || d.act == Act.Breakthrough || d.act == Act.Tribulation) && d.path.Count == 0;
+        bool sleeping = d.act == Act.Sleep && d.path.Count == 0;
+        bool moving = d.path.Count > 0;
+        double bob = moving ? Math.Abs(Math.Sin(clock * 12 + d.id)) * 1.5 : 0;
+        if (sel) {
+            G.Ring(cx, cy + 6, 8, Art.Red, 1.5);
+        } else if (hover) {
+            G.Ring(cx, cy + 6, 8, G.A(Art.Ink, 0.5), 1);
+        }
+        if (d.aura > 0 && sitting) {
+            double p = 0.5 + 0.5 * Math.Sin(clock * 3 + d.id);
+            int ac = d.act == Act.Tribulation ? 0xFFFFE080 : (d.act == Act.Breakthrough ? Art.Gold : Art.Qi);
+            G.Glow(cx, cy, 14 + p * 4 + (d.level >= 9 ? 4 : 0), ac, (int)(60 + p * 50));
+        }
+        G.RRect(cx - 5, cy + 4.5, 10, 3, 1.5, 0x40000000);
+        int robe = Art.ElemColor(d.mainElem);
+        if (d.hitFlash > 0) { robe = G.Lerp(robe, 0xFFFF4040, d.hitFlash); }
+        if (sleeping) {
+            G.RRect(cx - 7, cy - 1, 14, 6, 3, robe);
+            G.RStroke(cx - 7, cy - 1, 14, 6, 3, Art.Ink, 0.8);
+            G.Circle(cx - 6, cy + 1, 3, 0xFFF1DDC4);
+            double zz = clock * 0.8 + d.id * 0.3;
+            zz = zz - Math.Floor(zz);
+            G.Text(cx + 2 + zz * 4, cy - 8 - zz * 8, "z", G.A(Art.InkMid, 1 - zz), 8, true);
+            return;
+        }
+        if (sitting) {
+            G.RRect(cx - 6, cy - 1, 12, 6.5, 3, robe);
+            G.RStroke(cx - 6, cy - 1, 12, 6.5, 3, Art.Ink, 0.8);
+            G.RRect(cx - 3.5, cy - 5, 7, 6, 2.5, robe);
+            G.Circle(cx, cy - 7.5, 3.2, 0xFFF1DDC4);
+            G.Circle(cx, cy - 10.5, 1.8, Art.Ink);
+        } else {
+            double y0 = cy - bob;
+            G.RRect(cx - 4, y0 - 4, 8, 10, 2.5, robe);
+            G.RStroke(cx - 4, y0 - 4, 8, 10, 2.5, Art.Ink, 0.8);
+            G.Rect(cx - 4, y0 + 0.5, 8, 1.2, G.A(Art.Ink, 0.6));
+            G.Circle(cx, y0 - 6.5, 3.2, 0xFFF1DDC4);
+            G.Circle(cx - d.facing * 0.8, y0 - 9.5, 1.8, Art.Ink);
+            G.Circle(cx + d.facing * 1.3, y0 - 6.8, 0.6, Art.Ink);
+            if (d.artifact) { G.Line(cx + d.facing * 4, y0 - 2, cx + d.facing * 7, y0 - 9, 0xFF6B8FB8, 1.4); }
+            if (d.act == Act.Fight && d.actTime > 0.35) {
+                G.Arc(cx + d.facing * 6, y0 - 2, 6, 9, d.facing > 0 ? -60 : 120, d.facing > 0 ? 60 : 240, 0xA0FFFFFF);
+            }
+            if (d.carry >= 0) {
+                G.RRect(cx - 3, y0 - 17, 6, 5, 1.5, Art.ResColor(d.carry));
+                G.RStroke(cx - 3, y0 - 17, 6, 5, 1.5, Art.Ink, 0.7);
+            }
+        }
+        if (d.health < 60) {
+            G.Rect(cx - 6, cy - 15, 12, 2, 0x80000000);
+            G.Rect(cx - 6, cy - 15, 12 * Math.Max(0, d.health) / 100.0, 2, 0xFFD04030);
+        }
+        if (d.mood < 20) { G.TextC(cx + 6, cy - 12, "…", Art.RedDark, 9, true); }
+        if (sel || hover) {
+            double w = G.Measure(d.name, 10) + 8;
+            G.RRect(cx - w / 2, cy - 26, w, 13, 3, 0xD0F4EEDF);
+            G.TextC(cx, cy - 19.5, d.name, Art.Ink, 10, true);
+        }
+    }
+
+    public static void BeastFig(Beast b, double clock) {
+        double cx = Art.SX(b.px);
+        double cy = Art.SY(b.py);
+        double s = b.kind == 0 ? 1.0 : (b.kind == 1 ? 1.35 : 1.8);
+        double run = Math.Sin(clock * 14 + b.px) * 1.2;
+        if (b.kind == 2) { G.Glow(cx, cy, 22, 0xFFC02020, 70); }
+        G.RRect(cx - 8 * s, cy + 4 * s, 16 * s, 3, 1.5, 0x50000000);
+        int body = b.hitFlash > 0 ? G.Lerp(Art.Ink, 0xFFFFFFFF, b.hitFlash) : Art.Ink;
+        G.RRect(cx - 7 * s, cy - 3 * s, 14 * s, 7 * s, 3.5 * s, body);
+        G.Circle(cx + b.facing * 7 * s, cy - 3 * s, 4 * s, body);
+        G.Line(cx - b.facing * 7 * s, cy - 1 * s, cx - b.facing * 11 * s, cy - 5 * s + run, body, 2 * s);
+        G.Line(cx - 4 * s, cy + 3 * s, cx - 4 * s + run, cy + 6 * s, body, 1.6 * s);
+        G.Line(cx + 4 * s, cy + 3 * s, cx + 4 * s - run, cy + 6 * s, body, 1.6 * s);
+        G.Circle(cx + b.facing * 8.5 * s, cy - 4 * s, 1.1 * s, 0xFFFF3030);
+        G.Circle(cx + b.facing * 6 * s, cy - 4.5 * s, 1.0 * s, 0xFFFF3030);
+        if (b.kind == 0) {
+            G.Line(cx + b.facing * 6 * s, cy - 6 * s, cx + b.facing * 5 * s, cy - 9 * s, body, 1.5);
+        }
+        if (b.hp < b.maxHp) {
+            G.Rect(cx - 8, cy - 12 * s, 16, 2, 0x80000000);
+            G.Rect(cx - 8, cy - 12 * s, 16 * b.hp / b.maxHp, 2, 0xFFE05030);
+        }
+    }
+
+    // 天劫：劫云 + 闪电
+    public static void Tribulation(Sect s, double clock) {
+        if (s.tribTarget < 0 && s.strikeT <= 0) { return; }
+        Disciple d = s.tribTarget >= 0 ? s.ById(s.tribTarget) : null;
+        double cx = d != null ? Art.SX(d.px) : Art.SX(s.strikeX + 0.5);
+        double cy = d != null ? Art.SY(d.py) : Art.SY(s.strikeY + 0.5);
+        double top = Art.MY + 10;
+        if (s.tribTarget >= 0) {
+            double grow = s.tribPrep > 0 ? 1 - s.tribPrep / 8.0 : 1;
+            for (int k = 0; k < 9; k = k + 1) {
+                double ox = Math.Cos(clock * 0.3 + k * 0.7) * (40 + k * 9) * grow;
+                double oy = Math.Sin(clock * 0.4 + k) * 8;
+                G.Glow(cx + ox, top + 20 + oy, 50 + k * 4, 0xFF1A1820, (int)(60 + 60 * grow));
+            }
+            G.Glow(cx, cy, 30, 0xFFFFF0A0, (int)(30 + 30 * Math.Sin(clock * 6)));
+        }
+        if (s.strikeT > 0) {
+            double x = cx;
+            double y = top + 20;
+            int seed = (int)(clock * 20);
+            int segs = 8;
+            double stepY = (cy - y) / segs;
+            for (int k = 0; k < segs; k = k + 1) {
+                double nx = cx + (Art.H(seed, k, 3) - 0.5) * 30 * (1 - (double)(k + 1) / segs);
+                if (k == segs - 1) { nx = cx; }
+                double ny = y + stepY;
+                G.Line(x, y, nx, ny, 0xFFFFF8D0, 4);
+                G.Line(x, y, nx, ny, 0xFFFFFFFF, 1.6);
+                x = nx; y = ny;
+            }
+            G.Glow(cx, cy, 40, 0xFFFFF8D0, 160);
+        }
+    }
+}

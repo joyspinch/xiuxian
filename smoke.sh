@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# 冒烟测试：① 无头纯逻辑（不变量 + 确定性 + 天劫路径）② 窗口版自动驾驶 N 帧（含绘制）。
+# 用法：./smoke.sh [帧数=120]      只跑无头：HEADLESS_ONLY=1 ./smoke.sh
+set -euo pipefail
+cd "$(dirname "$0")"
+ZAN_HOME="${ZAN_HOME:-$HOME/Desktop/zan-lang}"
+FILTER="debug info with an invalid version|duplicate libraries|nounwind|^Optimization report|^  (Escape|ARC|DCE|Devirt):|ZANPKG_MISSING|^Compiled"
+mkdir -p build
+"$ZAN_HOME/build/zanc" tests/smoke.zan src/sim --auto-stdlib --package-project "$ZAN_HOME" -o build/smoke 2>&1 | grep -v -E "$FILTER" || true
+./build/smoke
+if [ "${HEADLESS_ONLY:-0}" = "1" ]; then exit 0; fi
+./build.sh >/dev/null
+XIUXIAN_MUTE=1 XIUXIAN_SMOKE=1 XIUXIAN_FRAMES="${1:-120}" ./build/xiuxian | grep XIUXIAN_SMOKE_OK
