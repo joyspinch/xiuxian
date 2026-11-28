@@ -66,7 +66,11 @@ public class Plat {
         s.DefaultBinding("mute", Vk.Letter("m"));
         s.DefaultBinding("fullscreen", Vk.F11);
         s.Load();
-        Tx.Install();
+        // 旧版设置里的 "zh" / "" → 新方案的语言代码；首次启动按系统语言自动选
+        if (s.language == "zh") { s.language = "zh-Hans"; }
+        Loc.InitGame(s);
+        s.Save();
+        L.resolver = (string k, string zh) => Loc.TOr(k, zh);
 
         if (Plat.SteamAppId != 0u) {
             Steam.InitOrRestart(Plat.SteamAppId);
@@ -76,14 +80,6 @@ public class Plat {
         }
         Steam.OnOverlayChanged = (bool on) => { Plat.overlayOn = on; if (on) { Plat.overlayPending = true; } };
         Plat.ach = AchievementMap.Sequential("ACH_", Ach.Count);
-
-        string lang = s.language;
-        if (lang != "zh" && lang != "en") {
-            string loc = Steam.Locale("");
-            lang = loc.StartsWith("en") ? "en" : "zh";
-            s.language = lang;
-        }
-        Loc.SetLanguage(lang);
 
         Plat.rebind = new KeyRebind(s, null);
         Plat.rebind.reserved.Add(Vk.Up); Plat.rebind.reserved.Add(Vk.Down); Plat.rebind.reserved.Add(Vk.Left); Plat.rebind.reserved.Add(Vk.Right);

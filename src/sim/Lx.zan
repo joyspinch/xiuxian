@@ -1,0 +1,19 @@
+using System;
+using System.Collections.Generic;
+
+namespace Xx;
+
+// 纯逻辑层的文字查表：不依赖 Platform，界面层启动时把 resolver 换成 Loc.TOr；无头测试直接用中文缺省。
+// L.T("键", "中文")；L.F("键", "中文模板 {0}", 参数…)。提取工具用 --calls 识别这两个调用。
+public class L {
+    public static Func<string, string, string> resolver;
+    public static string T(string key, string zh) { return L.resolver != null ? L.resolver(key, zh) : zh; }
+    public static string Fmt(string tpl, List<string> args) {
+        string r = tpl;
+        for (int i = args.Count - 1; i >= 0; i = i - 1) { r = r.Replace("{" + Convert.ToString(i) + "}", args[i]); }
+        return r;
+    }
+    public static string F(string key, string zh, string a0) { List<string> a = new List<string>(); a.Add(a0); return L.Fmt(L.T(key, zh), a); }
+    public static string F(string key, string zh, string a0, string a1) { List<string> a = new List<string>(); a.Add(a0); a.Add(a1); return L.Fmt(L.T(key, zh), a); }
+    public static string F(string key, string zh, string a0, string a1, string a2) { List<string> a = new List<string>(); a.Add(a0); a.Add(a1); a.Add(a2); return L.Fmt(L.T(key, zh), a); }
+}
