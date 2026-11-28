@@ -34,24 +34,24 @@ public class Act {
     public const int Heal = 16;
     public const int Equip = 17;
     public static string Name(int a) {
-        if (a == Idle) { return L.T("act.idle", "发呆"); }
-        if (a == Wander) { return L.T("act.wander", "心神不宁，四处游荡"); }
-        if (a == Eat) { return L.T("act.eat", "去吃饭"); }
-        if (a == Sleep) { return L.T("act.sleep", "睡觉"); }
-        if (a == Harvest) { return L.T("act.harvest", "采集"); }
-        if (a == Haul) { return L.T("act.haul", "搬运入库"); }
-        if (a == Field) { return L.T("act.field", "侍弄灵田"); }
-        if (a == Build) { return L.T("act.build", "建造"); }
-        if (a == Craft) { return L.T("act.craft", "开炉"); }
-        if (a == Cultivate) { return L.T("act.cultivate", "打坐修炼"); }
-        if (a == Fight) { return L.T("act.fight", "迎战妖兽"); }
-        if (a == Flee) { return L.T("act.flee", "躲避妖兽"); }
-        if (a == Breakthrough) { return L.T("act.break", "冲击瓶颈"); }
-        if (a == Tribulation) { return L.T("act.trib", "渡劫"); }
-        if (a == Protect) { return L.T("act.protect", "为同门护法"); }
-        if (a == Desert) { return L.T("act.desert", "叛出宗门"); }
-        if (a == Heal) { return L.T("act.heal", "取丹疗伤"); }
-        return L.T("act.equip", "去领法器");
+        if (a == Idle) { return L.T("doing.idle", "发呆"); }
+        if (a == Wander) { return L.T("doing.wander", "心神不宁，四处游荡"); }
+        if (a == Eat) { return L.T("doing.eat", "去吃饭"); }
+        if (a == Sleep) { return L.T("doing.sleep", "睡觉"); }
+        if (a == Harvest) { return L.T("doing.harvest", "采集"); }
+        if (a == Haul) { return L.T("doing.haul", "搬运入库"); }
+        if (a == Field) { return L.T("doing.field", "侍弄灵田"); }
+        if (a == Build) { return L.T("doing.build", "建造"); }
+        if (a == Craft) { return L.T("doing.craft", "开炉"); }
+        if (a == Cultivate) { return L.T("doing.cultivate", "打坐修炼"); }
+        if (a == Fight) { return L.T("doing.fight", "迎战妖兽"); }
+        if (a == Flee) { return L.T("doing.flee", "躲避妖兽"); }
+        if (a == Breakthrough) { return L.T("doing.break", "冲击瓶颈"); }
+        if (a == Tribulation) { return L.T("doing.trib", "渡劫"); }
+        if (a == Protect) { return L.T("doing.protect", "为同门护法"); }
+        if (a == Desert) { return L.T("doing.desert", "叛出宗门"); }
+        if (a == Heal) { return L.T("doing.heal", "取丹疗伤"); }
+        return L.T("doing.equip", "去领法器");
     }
 }
 

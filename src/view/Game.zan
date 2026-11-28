@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Gui;
+using Platform;
 
 namespace Xx;
 
@@ -226,15 +227,21 @@ public partial class Game {
         G.Glow(980, 150, 90, 0xFFC0302C, 60);
         G.Circle(980, 150, 44, 0xD0B4302A);
         // 标题竖排
-        string[] ttl = new string[] { "云", "墨", "宗" };
-        for (int i = 0; i < 3; i = i + 1) {
-            G.TextC(242, 150 + i * 92 + 3, ttl[i], 0x40000000, 84, true);
-            G.TextC(240, 150 + i * 92, ttl[i], Art.Ink, 84, true);
+        if (Tx.Cjk()) {
+            // 中日文：标题竖排（字取自语言包，繁体为「雲墨宗」）
+            List<string> ttl = Txt.Chars(Loc.TOr("game.title", "云墨宗"));
+            for (int i = 0; i < ttl.Count && i < 3; i = i + 1) {
+                G.TextC(242, 150 + i * 92 + 3, ttl[i], 0x40000000, 84, true);
+                G.TextC(240, 150 + i * 92, ttl[i], Art.Ink, 84, true);
+            }
+        } else {
+            G.FitL(362, 110, 560, Loc.TOr("game.title", "云墨宗"), 0x40000000, 54, 30, true);
+            G.FitL(360, 108, 560, Loc.TOr("game.title", "云墨宗"), Art.Ink, 54, 30, true);
         }
         Art.Seal(312, 382, 40, "宗");
-        G.TextL(360, 170, "水墨修仙 · 宗门经营", Art.InkMid, 22, true);
-        G.TextL(360, 210, "招收弟子，看灵脉，布风水，熬过兽潮与天劫。", Art.InkMid, 16, false);
-        G.TextL(360, 236, "目标：三年之内，让一名弟子结成金丹。", Art.RedDark, 16, true);
+        G.FitL(360, 170, 760, Tx.T("menu.sub"), Art.InkMid, 22, 14, true);
+        G.FitL(360, 210, 760, Loc.TOr("menu.pitch", "招收弟子，看灵脉，布风水，熬过兽潮与天劫。"), Art.InkMid, 16, 11, false);
+        G.FitL(360, 236, 760, Tx.T("menu.goal"), Art.RedDark, 16, 11, true);
         double bx = 360;
         double by = 276;
         bool has = Plat.HasSave();
@@ -259,13 +266,13 @@ public partial class Game {
         }
         if (this.menuMsg != "") { G.TextL(360, by + 112, this.menuMsg, Art.Red, 13, true); }
         string[] help = new string[] {
-            "左键 选弟子 / 放建筑   右键 取消   Esc 暂停菜单",
-            "空格 暂停   1 2 3 速度   Q 风水图   R 鸣钟御敌   F11 全屏",
-            "B 建造   Tab 切换面板   T 托管（自动掌门）   M 静音（设置里可改键）",
-            "手柄：十字键选格 · A 选择/放置 · X 进面板 · LB/RB 切面板 · Start 菜单",
+            Loc.TOr("menu.help1", "左键 选弟子 / 放建筑   右键 取消   Esc 暂停菜单"),
+            Loc.TOr("menu.help2", "空格 暂停   1 2 3 速度   Q 风水图   R 鸣钟御敌   F11 全屏"),
+            Loc.TOr("menu.help3", "B 建造   Tab 切换面板   T 托管（自动掌门）   M 静音（设置里可改键）"),
+            Loc.TOr("menu.help4", "手柄：十字键选格 · A 选择/放置 · X 进面板 · LB/RB 切面板 · Start 菜单"),
         };
-        for (int i = 0; i < help.Length; i = i + 1) { G.TextL(360, 400 + i * 20, help[i], Art.InkMid, 13, false); }
-        G.TextR(1260, 704, "全部美术与音效为程序化生成", Art.InkLight, 12, false);
+        for (int i = 0; i < help.Length; i = i + 1) { G.FitL(360, 400 + i * 20, 880, help[i], Art.InkMid, 13, 9, false); }
+        G.FitR(1260, 704, 600, Loc.TOr("menu.procgen", "全部美术与音效为程序化生成"), Art.InkLight, 12, 9, false);
     }
 
     void DrawPlay() {
@@ -392,43 +399,45 @@ public partial class Game {
         World w = s.world;
         int i = this.hoverTile;
         int t = w.tile[i];
-        string tn = t == Ter.Grass ? "空地" : (t == Ter.Tree ? "林木" : (t == Ter.Rock ? "矿石" : (t == Ter.Water ? "溪水" : (t == Ter.Herb ? "灵草" : (t == Ter.Mountain ? "山岩" : (t == Ter.Stump ? "树桩" : "采过的灵草地"))))));
+        string tn = t == Ter.Grass ? Loc.TOr("ter.grass", "空地") : (t == Ter.Tree ? Loc.TOr("ter.tree", "林木") : (t == Ter.Rock ? Loc.TOr("ter.rock", "矿石") : (t == Ter.Water ? Loc.TOr("ter.water", "溪水") : (t == Ter.Herb ? Loc.TOr("ter.herb", "灵草") : (t == Ter.Mountain ? Loc.TOr("ter.mountain", "山岩") : (t == Ter.Stump ? Loc.TOr("ter.stump", "树桩") : Loc.TOr("ter.picked", "采过的灵草地")))))));
         Building b = w.At(i % World.W, i / World.W);
-        if (b != null) { tn = Bld.Name(b.kind) + (b.built ? "" : "（蓝图）"); }
-        string line = tn + "   灵气 " + Fmt.F1(w.qi[i]) + "   风水 " + (w.elem[i] >= 0 ? Wx.Name(w.elem[i]) + "旺" : "平");
+        if (b != null) { tn = b.built ? Bld.Name(b.kind) : Loc.FOr("tip.blueprint", "{0}（蓝图）", Bld.Name(b.kind)); }
+        string line = Loc.FOr("tip.tile", "{0}   灵气 {1}   风水 {2}", tn, Fmt.F1(w.qi[i]), Game.FsText(w.elem[i]));
         Disciple sel = s.ById(this.selD);
         if (sel != null) {
             double fs = sel.FengShui(w, i);
-            line = line + "   于" + sel.Name() + "：" + (fs > 1.1 ? "相合 ×1.3" : (fs < 0.9 ? "相克 ×0.75" : "无碍")) + "  修炼 " + Fmt.F1(sel.CultRate(w, i, b != null && b.kind == Bld.Medit)) + "/时";
+            string rel = fs > 1.1 ? Loc.TOr("tip.fs.good", "相合 ×1.3") : (fs < 0.9 ? Loc.TOr("tip.fs.bad", "相克 ×0.75") : Loc.TOr("tip.fs.none", "无碍"));
+            line = line + Loc.FOr("tip.forsel", "   于{0}：{1}  修炼 {2}/时", sel.Name(), rel, Fmt.F1(sel.CultRate(w, i, b != null && b.kind == Bld.Medit)));
         }
-        G.TextL(Art.MX + 4, 704, line, Art.InkMid, 13, false);
+        G.FitL(Art.MX + 4, 704, this.padActiveFrame ? 960 : 960, line, Art.InkMid, 13, 9, false);
     }
 
     // 宗门要务：引导新手的一条主线
     public static int GoalCount = 8;
+    public static string FsText(int e) { return e >= 0 ? Loc.FOr("fs.strong", "{0}旺", Wx.Name(e)) : Loc.TOr("fs.flat", "平"); }
     public int GoalIndex(out string text) {
         Sect s = this.s;
         World w = s.world;
         int maxLv = 0;
         for (int i = 0; i < s.ds.Count; i = i + 1) { maxLv = Math.Max(maxLv, s.ds[i].level); }
         int n = s.ActiveCount();
-        if (w.CountBuilt(Bld.Field) < 2) { text = "建两块灵田（建造→灵田，放在大殿附近），冬天前要囤够粮"; return 0; }
-        if (w.CountBuilt(Bld.Dorm) < Math.Min(n, 4)) { text = "建寝舍，睡地上的弟子会闹情绪（" + Convert.ToString(w.CountBuilt(Bld.Dorm)) + "/" + Convert.ToString(Math.Min(n, 4)) + "）"; return 1; }
-        if (w.CountBuilt(Bld.Medit) < 1) { text = "在灵气浓、五行相合处建静室（按 Q 看风水图）"; return 2; }
-        if (s.pillsMade < 1) { text = "建丹房并派一名弟子炼丹（需灵草）"; return 3; }
-        if (s.beastsKilled < 1) { text = "击退妖兽：兽潮来时按 R 鸣钟，全宗迎战"; return 4; }
-        if (maxLv < Realm.FoundStart) { text = "让一名弟子筑基（练气九层圆满后冲关，备筑基丹 +25%）"; return 5; }
-        if (s.artifactsMade < 1) { text = "建器坊炼法器：天劫减伤 30%，战力 ×1.6"; return 6; }
-        if (!s.won) { text = "结成金丹：渡劫时让至交在旁护法、备疗伤丹、坐聚灵阵上"; return 7; }
-        text = "金丹已成。宗门还能走多远？";
+        if (w.CountBuilt(Bld.Field) < 2) { text = Loc.TOr("goal.fields", "建两块灵田（建造→灵田，放在大殿附近），冬天前要囤够粮"); return 0; }
+        if (w.CountBuilt(Bld.Dorm) < Math.Min(n, 4)) { text = Loc.FOr("goal.dorms", "建寝舍，睡地上的弟子会闹情绪（{0}/{1}）", Convert.ToString(w.CountBuilt(Bld.Dorm)), Convert.ToString(Math.Min(n, 4))); return 1; }
+        if (w.CountBuilt(Bld.Medit) < 1) { text = Loc.TOr("goal.medit", "在灵气浓、五行相合处建静室（按 Q 看风水图）"); return 2; }
+        if (s.pillsMade < 1) { text = Loc.TOr("goal.alchemy", "建丹房并派一名弟子炼丹（需灵草）"); return 3; }
+        if (s.beastsKilled < 1) { text = Loc.TOr("goal.raid", "击退妖兽：兽潮来时按 R 鸣钟，全宗迎战"); return 4; }
+        if (maxLv < Realm.FoundStart) { text = Loc.TOr("goal.found", "让一名弟子筑基（练气九层圆满后冲关，备筑基丹 +25%）"); return 5; }
+        if (s.artifactsMade < 1) { text = Loc.TOr("goal.forge", "建器坊炼法器：天劫减伤 30%，战力 ×1.6"); return 6; }
+        if (!s.won) { text = Loc.TOr("goal.core", "结成金丹：渡劫时让至交在旁护法、备疗伤丹、坐聚灵阵上"); return 7; }
+        text = Loc.TOr("goal.done", "金丹已成。宗门还能走多远？");
         return 8;
     }
 
     void DrawGoal() {
         string t;
         int k = this.GoalIndex(out t);
-        string lab = "要务 " + Convert.ToString(Math.Min(k + 1, GoalCount)) + "/" + Convert.ToString(GoalCount);
-        double w = G.Measure(t, 13) + G.Measure(lab, 12) + 30;
+        string lab = Loc.FOr("goal.label", "要务 {0}/{1}", Convert.ToString(Math.Min(k + 1, GoalCount)), Convert.ToString(GoalCount));
+        double w = Math.Min(World.W * Art.TS - 16, G.Measure(t, 13) + G.Measure(lab, 12) + 30);
         double x = Art.MX + 8;
         double y = Art.MY + World.H * Art.TS - 32;
         G.RRect(x, y, w, 24, 4, 0xE0F4EEDF);
@@ -457,9 +466,9 @@ public partial class Game {
         Sect s = this.s;
         G.Rect(-G.ox, 0, G.stageW, 44, 0xFF2A2622);
         Art.Seal(26, 22, 30, "云");
-        G.TextL(46, 22, "云墨宗", 0xFFF0E6D2, 18, true);
-        G.TextL(116, 15, s.DateText(), 0xFFE0D2B6, 13, false);
-        G.TextL(116, 32, "声望 " + Convert.ToString(s.fame) + "  弟子 " + Convert.ToString(s.ActiveCount()), 0xFFB8AA90, 12, false);
+        G.FitL(46, 22, 66, Loc.TOr("game.title", "云墨宗"), 0xFFF0E6D2, 18, 10, true);
+        G.FitL(116, 15, 180, s.DateText(), 0xFFE0D2B6, 13, 9, false);
+        G.FitL(116, 32, 180, Loc.FOr("top.fame", "声望 {0}  弟子 {1}", Convert.ToString(s.fame), Convert.ToString(s.ActiveCount())), 0xFFB8AA90, 12, 8, false);
         double x = 300;
         int[] rs = new int[] { Res.Food, Res.Wood, Res.Stone, Res.Herb, Res.PillQi, Res.PillHeal, Res.PillFound, Res.Artifact };
         for (int k = 0; k < rs.Length; k = k + 1) {
@@ -475,27 +484,27 @@ public partial class Game {
             x = x + w + 5;
         }
         // 速度
-        string[] sp = new string[] { "停", "1×", "2×", "4×" };
+        string[] sp = new string[] { Loc.TOr("top.stop", "停"), "1×", "2×", "4×" };
         int[] spv = new int[] { 0, 1, 2, 4 };
         double bx = 978;
         for (int k = 0; k < 4; k = k + 1) {
             bool on = this.speed == spv[k];
             G.RRect(bx, 9, 34, 26, 4, on ? Art.Red : 0xFF3A3530);
-            G.TextC(bx + 17, 22, sp[k], on ? 0xFFF6EBDD : 0xFFB8AA90, 13, true);
+            G.FitC(bx + 17, 22, 30, sp[k], on ? 0xFFF6EBDD : 0xFFB8AA90, 13, 8, true);
             if (this.Click(bx, 9, 34, 26)) { this.speed = spv[k]; }
             bx = bx + 38;
         }
         bool bell = s.bell;
         G.RRect(bx + 4, 9, 54, 26, 4, bell ? 0xFFC9A24A : 0xFF3A3530);
-        G.TextC(bx + 31, 22, "鸣钟", bell ? Art.Ink : 0xFFB8AA90, 13, true);
+        G.FitC(bx + 31, 22, 50, Loc.TOr("top.bell", "鸣钟"), bell ? Art.Ink : 0xFFB8AA90, 13, 8, true);
         if (this.Click(bx + 4, 9, 54, 26)) { s.bell = !s.bell; Sound.Bell(); }
         bx = bx + 62;
         G.RRect(bx, 9, 54, 26, 4, this.overlay ? Art.Jade : 0xFF3A3530);
-        G.TextC(bx + 27, 22, "风水", this.overlay ? 0xFFF6EBDD : 0xFFB8AA90, 13, true);
+        G.FitC(bx + 27, 22, 50, Loc.TOr("top.fengshui", "风水"), this.overlay ? 0xFFF6EBDD : 0xFFB8AA90, 13, 8, true);
         if (this.Click(bx, 9, 54, 26)) { this.overlay = !this.overlay; }
         bx = bx + 58;
         G.RRect(bx, 9, 54, 26, 4, this.autoBot ? 0xFF5A7A9A : 0xFF3A3530);
-        G.TextC(bx + 27, 22, "托管", this.autoBot ? 0xFFF6EBDD : 0xFFB8AA90, 13, true);
+        G.FitC(bx + 27, 22, 50, Loc.TOr("top.auto", "托管"), this.autoBot ? 0xFFF6EBDD : 0xFFB8AA90, 13, 8, true);
         if (this.Click(bx, 9, 54, 26)) { this.autoBot = !this.autoBot; }
     }
 
@@ -510,14 +519,14 @@ public partial class Game {
         G.Shadow(PX, PY, PW, PH, 4, 8, 0x40000000);
         G.RRect(PX, PY, PW, PH, 4, 0xFFF4EEDF);
         G.RStroke(PX, PY, PW, PH, 4, Art.Ink, 1.5);
-        string[] tn = new string[] { "弟子", "建造", "宗门" };
+        string[] tn = new string[] { Loc.TOr("tab.disciples", "弟子"), Loc.TOr("tab.build", "建造"), Loc.TOr("tab.sect", "宗门") };
         for (int k = 0; k < 3; k = k + 1) {
             double x = PX + 6 + k * 94;
             bool on = this.tab == k;
             G.RRect(x, PY + 6, 90, 28, 4, on ? Art.Ink : 0xFFE6DCC6);
             string lab = tn[k];
-            if (k == 2 && this.s.recruits.Count > 0) { lab = lab + "·" + Convert.ToString(this.s.recruits.Count) + "人求见"; }
-            G.TextC(x + 45, PY + 20, lab, on ? 0xFFF0E6D2 : Art.InkMid, 14, true);
+            if (k == 2 && this.s.recruits.Count > 0) { lab = Loc.FOr("tab.sect.recruits", "{0}·{1}人求见", lab, Convert.ToString(this.s.recruits.Count)); }
+            G.FitC(x + 45, PY + 20, 86, lab, on ? 0xFFF0E6D2 : Art.InkMid, 14, 8, true);
             if (this.Click(x, PY + 6, 90, 28)) { this.tab = k; }
         }
         if (this.selB >= 0 && this.tab == 0) { this.BuildingInfo(); return; }
@@ -558,18 +567,18 @@ public partial class Game {
             G.Rect(PX + 200, y + 6, 40 * d.mood / 100, 4, mc);
             G.Rect(PX + 200, y + 12, 40, 4, 0xFFDCD0B8);
             G.Rect(PX + 200, y + 12, 40 * Math.Max(0, d.health) / 100, 4, 0xFFD04030);
-            string st = d.act == Act.Fight ? "战" : (d.act == Act.Sleep ? "眠" : (d.act == Act.Cultivate ? "修" : (d.act == Act.Tribulation ? "劫" : (d.act == Act.Flee ? "逃" : ""))));
-            if (st != "") { G.TextC(PX + 258, y + 11, st, d.act == Act.Fight || d.act == Act.Tribulation ? Art.Red : Art.InkMid, 12, true); }
-            if (d.hunger < 25) { G.TextC(PX + 276, y + 11, "饥", Art.Red, 12, true); }
+            string st = d.act == Act.Fight ? Loc.TOr("st.fight", "战") : (d.act == Act.Sleep ? Loc.TOr("st.sleep", "眠") : (d.act == Act.Cultivate ? Loc.TOr("st.cult", "修") : (d.act == Act.Tribulation ? Loc.TOr("st.trib", "劫") : (d.act == Act.Flee ? Loc.TOr("st.flee", "逃") : ""))));
+            if (st != "") { G.FitC(PX + 258, y + 11, 18, st, d.act == Act.Fight || d.act == Act.Tribulation ? Art.Red : Art.InkMid, 12, 7, true); }
+            if (d.hunger < 25) { G.FitC(PX + 276, y + 11, 18, Loc.TOr("st.hungry", "饥"), Art.Red, 12, 7, true); }
             if (this.Click(PX + 4, y, PW - 8, rh)) { this.selD = d.id; this.selB = -1; }
             y = y + rh + 1;
             if (y > PY + 360) { break; }
         }
-        if (s.ds.Count == 0) { G.TextC(PX + PW / 2, PY + 80, "宗门已无弟子", Art.InkMid, 14, false); }
+        if (s.ds.Count == 0) { G.FitC(PX + PW / 2, PY + 80, PW - 20, Loc.TOr("panel.nodisciples", "宗门已无弟子"), Art.InkMid, 14, 9, false); }
         Disciple sd = s.ById(this.selD);
         if (sd == null) {
-            G.TextWrap(PX + 12, PY + 390, PW - 24, "点击弟子查看详情、分配职司。弟子在工作时辰（6–18 时）干本职，晚间自修，夜里睡觉；职司为“修炼”者全天闭关。", Art.InkMid, 13, 19);
-            G.TextWrap(PX + 12, PY + 470, PW - 24, "提示：Q 打开风水图。弟子灵根与脚下五行相生相合，修炼 ×1.3；相克 ×0.75。", Art.InkMid, 13, 19);
+            double hy = G.Para(PX + 12, PY + 386, PW - 24, 110, Loc.TOr("panel.help1", "点击弟子查看详情、分配职司。弟子在工作时辰（6–18 时）干本职，晚间自修，夜里睡觉；职司为“修炼”者全天闭关。"), Art.InkMid, 13, 9);
+            G.Para(PX + 12, hy + 10, PW - 24, 110, Loc.TOr("panel.help2", "提示：Q 打开风水图。弟子灵根与脚下五行相生相合，修炼 ×1.3；相克 ×0.75。"), Art.InkMid, 13, 9);
             return;
         }
         this.DiscipleDetail(sd, PY + 378);
@@ -580,52 +589,52 @@ public partial class Game {
         double x = PX + 10;
         double w = PW - 20;
         G.Line(PX + 8, y0 - 6, PX + PW - 8, y0 - 6, 0x40000000, 1);
-        G.TextL(x, y0 + 8, d.Name(), Art.Ink, 17, true);
-        G.TextL(x + G.Measure(d.Name(), 17) + 8, y0 + 9, d.RootName() + " ×" + Fmt.F1(d.RootMult()), Art.ElemColor(d.mainElem) == 0xFFE6E0CE ? Art.InkMid : Art.ElemColor(d.mainElem), 12, true);
+        double nsz = G.FitL(x, y0 + 8, 130, d.Name(), Art.Ink, 17, 11, true);
+        G.FitL(x + Math.Min(130, G.Measure(d.Name(), nsz)) + 8, y0 + 9, w - Math.Min(130, G.Measure(d.Name(), nsz)) - 8, d.RootName() + " ×" + Fmt.F1(d.RootMult()), Art.ElemColor(d.mainElem) == 0xFFE6E0CE ? Art.InkMid : Art.ElemColor(d.mainElem), 12, 8, true);
         string tr = "";
         for (int k = 0; k < d.traits.Count; k = k + 1) { tr = tr + (k > 0 ? " · " : "") + Tr.Name(d.traits[k]); }
-        G.TextL(x, y0 + 27, tr, Art.RedDark, 12, true);
+        G.FitL(x, y0 + 27, w * 0.55, tr, Art.RedDark, 12, 8, true);
         Disciple fr = s.BestFriend(d);
-        if (fr != null) { G.TextR(x + w, y0 + 27, "至交 " + fr.Name(), Art.InkMid, 11, false); }
+        if (fr != null) { G.FitR(x + w, y0 + 27, w * 0.43, Loc.FOr("detail.friend", "至交 {0}", fr.Name()), Art.InkMid, 11, 8, false); }
         double need = Realm.Need(d.level);
-        G.TextL(x, y0 + 44, Realm.Name(d.level) + "  灵力 " + Fmt.I(d.qi) + "/" + Fmt.I(need), Art.Ink, 12, true);
-        if (Realm.IsMajor(d.level) && d.level == 8) { G.TextR(x + w, y0 + 44, "筑基成功率 " + Fmt.Pct(s.BreakChance(d)), Art.RedDark, 11, true); }
-        if (d.level == 11) { G.TextR(x + w, y0 + 44, "圆满即渡天劫", Art.RedDark, 11, true); }
-        this.Bar(x, y0 + 54, w, "灵力", d.qi / need * 100, Art.Qi);
-        this.Bar(x, y0 + 68, w, "饱食", d.hunger, Art.Gold);
-        this.Bar(x, y0 + 82, w, "精力", d.energy, 0xFF6B8FB8);
-        this.Bar(x, y0 + 96, w, "心境", d.mood, Art.Jade);
-        this.Bar(x, y0 + 110, w, "气血", d.health, 0xFFD04030);
+        G.FitL(x, y0 + 44, w * 0.58, Loc.FOr("detail.qi", "{0}  灵力 {1}/{2}", Realm.Name(d.level), Fmt.I(d.qi), Fmt.I(need)), Art.Ink, 12, 8, true);
+        if (Realm.IsMajor(d.level) && d.level == 8) { G.FitR(x + w, y0 + 44, w * 0.4, Loc.FOr("detail.breakchance", "筑基成功率 {0}", Fmt.Pct(s.BreakChance(d))), Art.RedDark, 11, 7, true); }
+        if (d.level == 11) { G.FitR(x + w, y0 + 44, w * 0.4, Loc.TOr("detail.tribnext", "圆满即渡天劫"), Art.RedDark, 11, 7, true); }
+        this.Bar(x, y0 + 54, w, Loc.TOr("bar.qi", "灵力"), d.qi / need * 100, Art.Qi);
+        this.Bar(x, y0 + 68, w, Loc.TOr("bar.hunger", "饱食"), d.hunger, Art.Gold);
+        this.Bar(x, y0 + 82, w, Loc.TOr("bar.energy", "精力"), d.energy, 0xFF6B8FB8);
+        this.Bar(x, y0 + 96, w, Loc.TOr("bar.mood", "心境"), d.mood, Art.Jade);
+        this.Bar(x, y0 + 110, w, Loc.TOr("bar.health", "气血"), d.health, 0xFFD04030);
         string act = Act.Name(d.act);
         if (d.act == Act.Craft) {
             Building b = s.world.ById(d.actTarget);
-            if (b != null && b.craft >= 0) { act = "炼制" + Res.Name(b.craft); }
+            if (b != null && b.craft >= 0) { act = Loc.FOr("detail.crafting", "炼制{0}", Res.Name(b.craft)); }
         }
-        G.TextL(x, y0 + 134, "正在：" + act + (d.artifact ? "   佩法器" : ""), Art.Ink, 12, false);
+        G.FitL(x, y0 + 134, w, Loc.FOr("detail.doing", "正在：{0}", act) + (d.artifact ? Loc.TOr("detail.armed", "   佩法器") : ""), Art.Ink, 12, 8, false);
         // 职司按钮
         for (int k = 0; k < Job.Count; k = k + 1) {
             double bx = x + k * (w / Job.Count);
             double bw = w / Job.Count - 4;
             bool on = d.job == k;
             G.RRect(bx, y0 + 146, bw, 24, 4, on ? Art.Red : 0xFFE6DCC6);
-            G.TextC(bx + bw / 2, y0 + 158, Job.Name(k), on ? 0xFFF6EBDD : Art.Ink, 13, true);
+            G.FitC(bx + bw / 2, y0 + 158, bw - 4, Job.Name(k), on ? 0xFFF6EBDD : Art.Ink, 13, 7, true);
             if (this.Click(bx, y0 + 146, bw, 24)) { d.job = k; if (d.act == Act.Cultivate || d.act == Act.Idle) { s.Release(d); d.act = Act.Idle; } }
         }
         // 念头
         double ty = y0 + 184;
-        G.TextL(x, ty, "心绪", Art.InkMid, 12, true);
+        G.FitL(x, ty, w, Loc.TOr("detail.thoughts", "心绪"), Art.InkMid, 12, 8, true);
         ty = ty + 16;
         int shown = 0;
         for (int k = 0; k < d.thoughts.Count && shown < 5; k = k + 1) {
             Thought t = d.thoughts[k];
             int col = t.value >= 0 ? Art.Jade : Art.Red;
-            G.TextL(x + 4, ty, t.Text(), Art.Ink, 12, false);
+            G.FitL(x + 4, ty, w - 40, t.Text(), Art.Ink, 12, 8, false);
             G.TextR(x + w, ty, (t.value >= 0 ? "+" : "") + Fmt.I(t.value), col, 12, true);
             ty = ty + 15;
             shown = shown + 1;
         }
         if (d.traits.Count > 0 && ty < PY + PH - 16) {
-            G.TextL(x, PY + PH - 12, Tr.Name(d.traits[0]) + "：" + Tr.Desc(d.traits[0]), Art.InkLight, 11, false);
+            G.FitL(x, PY + PH - 12, w, Loc.FOr("detail.trait", "{0}：{1}", Tr.Name(d.traits[0]), Tr.Desc(d.traits[0])), Art.InkLight, 11, 7, false);
         }
     }
 
@@ -636,37 +645,37 @@ public partial class Game {
         double x = PX + 12;
         double y = PY + 50;
         Art.Seal(x + 16, y + 16, 32, Bld.Glyph(b.kind));
-        G.TextL(x + 40, y + 10, Bld.Name(b.kind) + (b.built ? "" : "（施工中）"), Art.Ink, 17, true);
-        G.TextL(x + 40, y + 28, "灵气 " + Fmt.F1(s.world.qi[World.Idx(b.x, b.y)]) + "   风水 " + (s.world.elem[World.Idx(b.x, b.y)] >= 0 ? Wx.Name(s.world.elem[World.Idx(b.x, b.y)]) + "旺" : "平"), Art.InkMid, 12, false);
-        G.TextWrap(x, y + 48, PW - 24, Bld.Desc(b.kind), Art.InkMid, 13, 18);
+        G.FitL(x + 40, y + 10, PW - 64, b.built ? Bld.Name(b.kind) : Loc.FOr("binfo.building", "{0}（施工中）", Bld.Name(b.kind)), Art.Ink, 17, 10, true);
+        G.FitL(x + 40, y + 28, PW - 64, Loc.FOr("binfo.qi", "灵气 {0}   风水 {1}", Fmt.F1(s.world.qi[World.Idx(b.x, b.y)]), Game.FsText(s.world.elem[World.Idx(b.x, b.y)])), Art.InkMid, 12, 8, false);
+        G.Para(x, y + 42, PW - 24, 44, Bld.Desc(b.kind), Art.InkMid, 13, 9);
         double yy = y + 90;
-        if (!b.built) { G.TextL(x, yy, "进度 " + Fmt.Pct(b.progress / Bld.Work(b.kind)) + "（需建造弟子）", Art.Ink, 13, false); yy = yy + 20; }
-        if (b.kind == Bld.Field && b.built) { G.TextL(x, yy, b.sown ? "长势 " + Fmt.Pct(b.growth) + (s.Winter() ? "（冬季停长）" : "") : "未播种", Art.Ink, 13, false); yy = yy + 20; }
-        if (b.craft >= 0) { G.TextL(x, yy, "炉中：" + Res.Name(b.craft) + " " + Fmt.Pct(b.craftT / Sect.RecipeTime(b.craft)), Art.Ink, 13, false); yy = yy + 20; }
+        if (!b.built) { G.FitL(x, yy, PW - 24, Loc.FOr("binfo.progress", "进度 {0}（需建造弟子）", Fmt.Pct(b.progress / Bld.Work(b.kind))), Art.Ink, 13, 8, false); yy = yy + 20; }
+        if (b.kind == Bld.Field && b.built) { G.FitL(x, yy, PW - 24, b.sown ? (s.Winter() ? Loc.FOr("binfo.growth.winter", "长势 {0}（冬季停长）", Fmt.Pct(b.growth)) : Loc.FOr("binfo.growth", "长势 {0}", Fmt.Pct(b.growth))) : Loc.TOr("binfo.unsown", "未播种"), Art.Ink, 13, 8, false); yy = yy + 20; }
+        if (b.craft >= 0) { G.FitL(x, yy, PW - 24, Loc.FOr("binfo.furnace", "炉中：{0} {1}", Res.Name(b.craft), Fmt.Pct(b.craftT / Sect.RecipeTime(b.craft))), Art.Ink, 13, 8, false); yy = yy + 20; }
         if (b.user >= 0) {
             Disciple u = s.ById(b.user);
-            if (u != null) { G.TextL(x, yy, "使用者：" + u.Name(), Art.Ink, 13, false); yy = yy + 20; }
+            if (u != null) { G.FitL(x, yy, PW - 24, Loc.FOr("binfo.user", "使用者：{0}", u.Name()), Art.Ink, 13, 8, false); yy = yy + 20; }
         }
         if (b.kind == Bld.Medit && b.built) {
-            G.TextL(x, yy, "各弟子在此修炼速度：", Art.InkMid, 12, true);
+            G.FitL(x, yy, PW - 24, Loc.TOr("binfo.rates", "各弟子在此修炼速度："), Art.InkMid, 12, 8, true);
             yy = yy + 18;
             for (int i = 0; i < s.ds.Count && yy < PY + PH - 60; i = i + 1) {
                 Disciple d = s.ds[i];
                 double r = d.CultRate(s.world, World.Idx(b.x, b.y), true);
                 double fs = d.FengShui(s.world, World.Idx(b.x, b.y));
-                G.TextL(x + 4, yy, d.Name(), Art.Ink, 12, false);
-                G.TextL(x + 80, yy, d.RootName(), Art.InkMid, 11, false);
-                G.TextR(x + PW - 30, yy, Fmt.F1(r) + "/时" + (fs > 1.1 ? " 合" : (fs < 0.9 ? " 克" : "")), fs > 1.1 ? Art.Jade : (fs < 0.9 ? Art.Red : Art.Ink), 12, true);
+                G.FitL(x + 4, yy, 74, d.Name(), Art.Ink, 12, 8, false);
+                G.FitL(x + 80, yy, 110, d.RootName(), Art.InkMid, 11, 7, false);
+                G.FitR(x + PW - 30, yy, 76, Loc.FOr("binfo.rate", "{0}/时", Fmt.F1(r)) + (fs > 1.1 ? Loc.TOr("binfo.good", " 合") : (fs < 0.9 ? Loc.TOr("binfo.bad", " 克") : "")), fs > 1.1 ? Art.Jade : (fs < 0.9 ? Art.Red : Art.Ink), 12, 7, true);
                 yy = yy + 16;
             }
         }
         if (b.kind != Bld.Hall) {
             double by = PY + PH - 44;
             G.RRect(x, by, 120, 30, 4, Art.Red);
-            G.TextC(x + 60, by + 15, b.built ? "拆除（返还半料）" : "取消（全额返还）", 0xFFF6EBDD, 12, true);
+            G.FitC(x + 60, by + 15, 114, b.built ? Loc.TOr("binfo.demolish", "拆除（返还半料）") : Loc.TOr("binfo.cancel", "取消（全额返还）"), 0xFFF6EBDD, 12, 7, true);
             if (this.Click(x, by, 120, 30)) { s.Cancel(b); this.selB = -1; }
         }
-        G.TextL(x + 140, PY + PH - 29, "右键 / Esc 返回", Art.InkLight, 12, false);
+        G.FitL(x + 140, PY + PH - 29, PW - 160, Loc.TOr("binfo.back", "右键 / Esc 返回"), Art.InkLight, 12, 7, false);
     }
 
     void TabBuild() {
@@ -681,56 +690,57 @@ public partial class Game {
             G.RRect(PX + 6, y, PW - 12, h, 4, on ? 0xFFE8D0B8 : (this.Hit(PX + 6, y, PW - 12, h) ? 0xFFEFE5D2 : 0xFFF0E8D8));
             G.RStroke(PX + 6, y, PW - 12, h, 4, on ? Art.Red : 0x40000000, on ? 1.5 : 1);
             Art.Seal(PX + 26, y + 22, 26, Bld.Glyph(kind));
-            G.TextL(PX + 46, y + 14, Bld.Name(kind), can ? Art.Ink : Art.InkLight, 15, true);
+            G.FitL(PX + 46, y + 14, 130, Bld.Name(kind), can ? Art.Ink : Art.InkLight, 15, 9, true);
             string cost = "";
-            if (Bld.CostWood(kind) > 0) { cost = cost + "木" + Convert.ToString(Bld.CostWood(kind)) + " "; }
-            if (Bld.CostStone(kind) > 0) { cost = cost + "石" + Convert.ToString(Bld.CostStone(kind)) + " "; }
-            if (Bld.CostHerb(kind) > 0) { cost = cost + "草" + Convert.ToString(Bld.CostHerb(kind)); }
-            G.TextR(PX + PW - 14, y + 14, cost, can ? Art.InkMid : Art.Red, 12, true);
-            G.TextWrap(PX + 46, y + 26, PW - 62, Bld.Desc(kind), Art.InkMid, 11, 15);
+            if (Bld.CostWood(kind) > 0) { cost = cost + Loc.FOr("cost.item", "{0}{1}", Res.Name(Res.Wood), Convert.ToString(Bld.CostWood(kind))) + " "; }
+            if (Bld.CostStone(kind) > 0) { cost = cost + Loc.FOr("cost.item", "{0}{1}", Res.Name(Res.Stone), Convert.ToString(Bld.CostStone(kind))) + " "; }
+            if (Bld.CostHerb(kind) > 0) { cost = cost + Loc.FOr("cost.item", "{0}{1}", Res.Name(Res.Herb), Convert.ToString(Bld.CostHerb(kind))); }
+            G.FitR(PX + PW - 14, y + 14, 100, cost, can ? Art.InkMid : Art.Red, 12, 7, true);
+            G.Para(PX + 46, y + 22, PW - 62, 36, Bld.Desc(kind), Art.InkMid, 11, 8);
             if (this.ClickK("b" + Convert.ToString(k), PX + 6, y, PW - 12, h)) { this.buildKind = on ? -1 : kind; this.selB = -1; }
             y = y + h + 4;
         }
-        G.TextWrap(PX + 12, y + 6, PW - 24, "放置后扣料，建造弟子前往施工。静室放在灵气浓、五行与修炼弟子相合之处（Q 看风水图，先选中弟子再悬停可见具体倍率）。", Art.InkMid, 12, 17);
+        G.Para(PX + 12, y + 2, PW - 24, PY + this.PH - y - 8, Loc.TOr("build.help", "放置后扣料，建造弟子前往施工。静室放在灵气浓、五行与修炼弟子相合之处（Q 看风水图，先选中弟子再悬停可见具体倍率）。"), Art.InkMid, 12, 8);
     }
 
     void TabSect() {
         Sect s = this.s;
         double y = PY + 42;
-        G.TextL(PX + 12, y + 8, "目标：三年内一名弟子结成金丹", Art.RedDark, 13, true);
+        G.FitL(PX + 12, y + 8, PW - 24, Loc.TOr("sect.goal", "目标：三年内一名弟子结成金丹"), Art.RedDark, 13, 8, true);
         y = y + 22;
         if (s.recruits.Count > 0) {
-            G.TextL(PX + 12, y + 6, "山门外求见（本季有效）", Art.Ink, 13, true);
+            G.FitL(PX + 12, y + 6, PW - 24, Loc.TOr("sect.recruits", "山门外求见（本季有效）"), Art.Ink, 13, 8, true);
             y = y + 18;
             for (int i = 0; i < s.recruits.Count; i = i + 1) {
                 Disciple d = s.recruits[i];
                 G.RRect(PX + 6, y, PW - 12, 54, 4, 0xFFF0E8D8);
                 G.Circle(PX + 18, y + 14, 5, Art.ElemColor(d.mainElem));
-                G.TextL(PX + 28, y + 14, d.Name(), Art.Ink, 14, true);
-                G.TextL(PX + 92, y + 14, d.RootName() + " ×" + Fmt.F1(d.RootMult()), Art.InkMid, 12, false);
+                G.FitL(PX + 28, y + 14, 62, d.Name(), Art.Ink, 14, 8, true);
+                G.FitL(PX + 92, y + 14, PW - 104, d.RootName() + " ×" + Fmt.F1(d.RootMult()), Art.InkMid, 12, 7, false);
                 string tr = "";
                 for (int k = 0; k < d.traits.Count; k = k + 1) { tr = tr + (k > 0 ? " · " : "") + Tr.Name(d.traits[k]); }
-                G.TextL(PX + 14, y + 38, tr, Art.RedDark, 12, true);
+                G.FitL(PX + 14, y + 38, PW - 132, tr, Art.RedDark, 12, 7, true);
                 G.RRect(PX + PW - 110, y + 28, 48, 20, 3, Art.Jade);
-                G.TextC(PX + PW - 86, y + 38, "收入", 0xFFF6EBDD, 12, true);
+                G.FitC(PX + PW - 86, y + 38, 44, Loc.TOr("sect.accept", "收入"), 0xFFF6EBDD, 12, 7, true);
                 G.RRect(PX + PW - 58, y + 28, 46, 20, 3, 0xFFB0A490);
-                G.TextC(PX + PW - 35, y + 38, "婉拒", 0xFFF6EBDD, 12, true);
+                G.FitC(PX + PW - 35, y + 38, 42, Loc.TOr("sect.reject", "婉拒"), 0xFFF6EBDD, 12, 7, true);
                 if (this.Click(PX + PW - 110, y + 28, 48, 20)) { s.Accept(i); return; }
                 if (this.Click(PX + PW - 58, y + 28, 46, 20)) { s.Reject(i); return; }
                 y = y + 58;
             }
         }
-        G.TextL(PX + 12, y + 8, "宗门纪事", Art.Ink, 13, true);
+        G.FitL(PX + 12, y + 8, PW - 24, Loc.TOr("sect.log", "宗门纪事"), Art.Ink, 13, 8, true);
         y = y + 20;
         // 倒序显示日志
         for (int i = s.log.Count - 1; i >= 0 && y < PY + PH - 20; i = i - 1) {
             LogLine l = s.log[i];
             int col = l.kind == 2 ? Art.RedDark : (l.kind == 1 ? 0xFF2E5A44 : (l.kind == 3 ? 0xFF4A2A6A : Art.InkMid));
-            G.TextL(PX + 10, y + 6, "第" + Convert.ToString((int)(l.time / 24) + 1) + "日", Art.InkLight, 11, false);
-            y = G.TextWrap(PX + 52, y, PW - 62, l.Text(), col, 12, 16);
+            G.FitL(PX + 10, y + 6, 40, Loc.FOr("sect.day", "第{0}日", Convert.ToString((int)(l.time / 24) + 1)), Art.InkLight, 11, 7, false);
+            y = G.Para(PX + 52, y, PW - 62, 0, l.Text(), col, 12, 12);
             y = y + 2;
         }
-        G.TextL(PX + 12, PY + PH - 12, "斩妖 " + Convert.ToString(s.beastsKilled) + "  陨落 " + Convert.ToString(s.deaths) + "  叛逃 " + Convert.ToString(s.deserters) + "  兽潮 " + Convert.ToString(s.raids), Art.InkLight, 11, false);
+        List<string> sa = new List<string>(); sa.Add(Convert.ToString(s.beastsKilled)); sa.Add(Convert.ToString(s.deaths)); sa.Add(Convert.ToString(s.deserters)); sa.Add(Convert.ToString(s.raids));
+        G.FitL(PX + 12, PY + PH - 12, PW - 24, Loc.Format(Loc.TOr("sect.stats", "斩妖 {0}  陨落 {1}  叛逃 {2}  兽潮 {3}"), sa), Art.InkLight, 11, 7, false);
     }
 
     // ---------------- 结局 ----------------
@@ -744,12 +754,12 @@ public partial class Game {
         G.Shadow(x, y, 500, 360, 6, 20, 0x80000000);
         G.RRect(x, y, 500, 360, 6, 0xFFF4EEDF);
         G.Glow(x + 250, y + 90, 120, Art.Gold, 80);
-        G.TextC(x + 250, y + 70, "金 丹 大 成", Art.Ink, 40, true);
+        G.FitC(x + 250, y + 70, 380, Loc.TOr("win.title", "金 丹 大 成"), Art.Ink, 40, 20, true);
         Art.Seal(x + 430, y + 60, 44, "丹");
-        G.TextC(x + 250, y + 120, "开山 " + Fmt.F1(s.wonTime / 24) + " 日，云墨宗出了第一位金丹真人。", Art.InkMid, 15, false);
+        G.FitC(x + 250, y + 120, 470, Loc.FOr("win.text", "开山 {0} 日，云墨宗出了第一位金丹真人。", Fmt.F1(s.wonTime / 24)), Art.InkMid, 15, 9, false);
         this.Stats(x + 60, y + 160);
         G.RRect(x + 150, y + 296, 200, 44, 6, Art.Red);
-        G.TextC(x + 250, y + 318, "继续经营", 0xFFF6EBDD, 18, true);
+        G.FitC(x + 250, y + 318, 190, Tx.T("menu.continue"), 0xFFF6EBDD, 18, 10, true);
         if (this.Click(x + 150, y + 296, 200, 44)) { this.showWin = false; }
     }
 
@@ -759,23 +769,23 @@ public partial class Game {
         double x = 390;
         double y = 170;
         G.RRect(x, y, 500, 360, 6, 0xFFF4EEDF);
-        G.TextC(x + 250, y + 70, "山 门 断 绝", Art.RedDark, 40, true);
-        G.TextC(x + 250, y + 120, "撑过了 " + Fmt.F1(s.time / 24) + " 日。", Art.InkMid, 15, false);
+        G.FitC(x + 250, y + 70, 380, Loc.TOr("lost.title", "山 门 断 绝"), Art.RedDark, 40, 20, true);
+        G.FitC(x + 250, y + 120, 470, Loc.FOr("lost.text", "撑过了 {0} 日。", Fmt.F1(s.time / 24)), Art.InkMid, 15, 9, false);
         this.Stats(x + 60, y + 160);
         G.RRect(x + 150, y + 296, 200, 44, 6, Art.Red);
-        G.TextC(x + 250, y + 318, "重新开山", 0xFFF6EBDD, 18, true);
+        G.FitC(x + 250, y + 318, 190, Loc.TOr("lost.restart", "重新开山"), 0xFFF6EBDD, 18, 10, true);
         if (this.Click(x + 150, y + 296, 200, 44)) { this.NewGame(this.RandomSeed()); }
     }
 
     void Stats(double x, double y) {
         Sect s = this.s;
         string[] l = new string[] {
-            "声望 " + Convert.ToString(s.fame) + "    在籍弟子 " + Convert.ToString(s.ActiveCount()),
-            "境界突破 " + Convert.ToString(s.breakthroughs) + " 次    冲关失败 " + Convert.ToString(s.failedBreaks) + " 次",
-            "兽潮 " + Convert.ToString(s.raids) + " 次    斩妖 " + Convert.ToString(s.beastsKilled),
-            "陨落 " + Convert.ToString(s.deaths) + " 人    叛逃 " + Convert.ToString(s.deserters) + " 人",
-            "炼丹 " + Convert.ToString(s.pillsMade) + "    炼器 " + Convert.ToString(s.artifactsMade),
+            Loc.FOr("stats.fame", "声望 {0}    在籍弟子 {1}", Convert.ToString(s.fame), Convert.ToString(s.ActiveCount())),
+            Loc.FOr("stats.breaks", "境界突破 {0} 次    冲关失败 {1} 次", Convert.ToString(s.breakthroughs), Convert.ToString(s.failedBreaks)),
+            Loc.FOr("stats.raids", "兽潮 {0} 次    斩妖 {1}", Convert.ToString(s.raids), Convert.ToString(s.beastsKilled)),
+            Loc.FOr("stats.deaths", "陨落 {0} 人    叛逃 {1} 人", Convert.ToString(s.deaths), Convert.ToString(s.deserters)),
+            Loc.FOr("stats.crafts", "炼丹 {0}    炼器 {1}", Convert.ToString(s.pillsMade), Convert.ToString(s.artifactsMade)),
         };
-        for (int i = 0; i < l.Length; i = i + 1) { G.TextL(x, y + i * 24, l[i], Art.Ink, 15, false); }
+        for (int i = 0; i < l.Length; i = i + 1) { G.FitL(x, y + i * 24, 380, l[i], Art.Ink, 15, 9, false); }
     }
 }

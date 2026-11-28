@@ -128,13 +128,15 @@ public partial class Game {
     }
 
     // 按键提示条
+    double chipEnd = 0;
     double Chip(double x, double y, int b, string label) {
         string g = Plat.PadLabel(b);
         double gw = Math.Max(20, G.Measure(g, 11) + 10);
         G.RRect(x, y - 10, gw, 20, 10, Plat.PadColor(b));
         G.TextC(x + gw / 2, y, g, Plat.PadTextColor(b), 11, true);
-        G.TextL(x + gw + 4, y, label, Art.InkMid, 12, false);
-        return x + gw + 10 + G.Measure(label, 12);
+        double room = Math.Max(30, Math.Min(90, this.chipEnd - (x + gw + 4)));
+        double sz = G.FitL(x + gw + 4, y, room, label, Art.InkMid, 12, 7, false);
+        return x + gw + 10 + Math.Min(room, G.Measure(label, sz));
     }
 
     void DrawPadHints(double x, double y) {
@@ -142,6 +144,7 @@ public partial class Game {
         int ok = Plat.SwapConfirm() ? Btn.East : Btn.South;
         int back = Plat.SwapConfirm() ? Btn.South : Btn.East;
         G.RRect(x - 4, y - 13, 300, 26, 4, 0xF0F4EEDF);
+        this.chipEnd = x + 292;
         if (this.Modal() || this.state == SMenu) {
             x = this.Chip(x, y, ok, Tx.T("pad.ok"));
             x = this.Chip(x, y, back, Tx.T("pad.back"));
@@ -163,6 +166,7 @@ public partial class Game {
         if (!this.padActiveFrame || this.Modal() || this.padPanel || this.state != SPlay) { return; }
         int back = Plat.SwapConfirm() ? Btn.South : Btn.East;
         G.RRect(x - 4, y - 13, 300, 26, 4, 0xF0F4EEDF);
+        this.chipEnd = x + 292;
         x = this.Chip(x, y, back, Tx.T("pad.cancel"));
         x = this.Chip(x, y, Btn.RT, Tx.T("pad.speed"));
         x = this.Chip(x, y, Btn.RS, Tx.T("pad.next"));

@@ -108,14 +108,14 @@ public partial class Game {
         G.Shadow(x, y, w, h, 6, 20, 0x80000000);
         G.RRect(x, y, w, h, 6, 0xFFF4EEDF);
         G.RStroke(x, y, w, h, 6, Art.Ink, 1.5);
-        G.TextC(x + w / 2, y + 40, Tx.T("pause.title"), Art.Ink, 30, true);
-        if (this.pausedByOverlay || Plat.overlayOn) { G.TextC(x + w / 2, y + 74, Tx.T("pause.overlay"), Art.RedDark, 13, false); }
+        G.FitC(x + w / 2, y + 40, w - 40, Tx.T("pause.title"), Art.Ink, 30, 16, true);
+        if (this.pausedByOverlay || Plat.overlayOn) { G.FitC(x + w / 2, y + 74, w - 30, Tx.T("pause.overlay"), Art.RedDark, 13, 8, false); }
         string[] keys = new string[] { "pause.resume", "menu.settings", "menu.ach", "pause.save", "pause.quit" };
         for (int i = 0; i < keys.Length; i = i + 1) {
             double by = y + 96 + i * 44;
             bool hv = this.Hit(x + 60, by, w - 120, 36);
             G.RRect(x + 60, by, w - 120, 36, 5, i == 0 ? Art.Red : (hv ? 0xFFE0D2B8 : 0xFFE9DEC6));
-            G.TextC(x + w / 2, by + 18, Tx.T(keys[i]), i == 0 ? 0xFFF6EBDD : Art.Ink, 16, true);
+            G.FitC(x + w / 2, by + 18, w - 130, Tx.T(keys[i]), i == 0 ? 0xFFF6EBDD : Art.Ink, 16, 9, true);
             if (this.ClickK("p" + Convert.ToString(i), x + 60, by, w - 120, 36)) {
                 if (i == 0) { this.showPause = false; }
                 else if (i == 1) { this.OpenSettings(); }
@@ -162,13 +162,13 @@ public partial class Game {
 
     // 一行「标签  ◀ 值 ▶」，返回 -1 / 0 / +1
     int Stepper(string key, double x, double y, string label, string value) {
-        G.TextL(x, y + 15, label, Art.Ink, 14, false);
+        G.FitL(x, y + 15, 165, label, Art.Ink, 14, 8, false);
         double bx = x + 170;
         int r = 0;
         G.RRect(bx, y, 30, 30, 4, 0xFFE0D2B8);
         G.TextC(bx + 15, y + 15, "◀", Art.Ink, 13, true);
         if (this.ClickK(key + "-", bx, y, 30, 30)) { r = -1; }
-        G.TextC(bx + 110, y + 15, value, Art.Ink, 14, true);
+        G.FitC(bx + 110, y + 15, 150, value, Art.Ink, 14, 8, true);
         G.RRect(bx + 190, y, 30, 30, 4, 0xFFE0D2B8);
         G.TextC(bx + 205, y + 15, "▶", Art.Ink, 13, true);
         if (this.ClickK(key + "+", bx + 190, y, 30, 30)) { r = 1; }
@@ -185,11 +185,11 @@ public partial class Game {
         G.Shadow(px, py, pw, ph, 6, 20, 0x80000000);
         G.RRect(px, py, pw, ph, 6, 0xFFF4EEDF);
         G.RStroke(px, py, pw, ph, 6, Art.Ink, 1.5);
-        G.TextC(px + pw / 2, py + 34, Tx.T("set.title"), Art.Ink, 26, true);
+        G.FitC(px + pw / 2, py + 34, 600, Tx.T("set.title"), Art.Ink, 26, 14, true);
         double x = px + 40;
         double y = py + 64;
         // ---- 显示 ----
-        G.TextL(x, y + 10, Tx.T("set.display"), Art.RedDark, 14, true); y = y + 26;
+        G.FitL(x, y + 10, 400, Tx.T("set.display"), Art.RedDark, 14, 9, true); y = y + 26;
         int dm = this.Stepper("mode", x, y, Tx.T("set.mode"), Tx.T("set.mode." + Convert.ToString(s.windowMode)));
         if (dm != 0) {
             int nm = (s.windowMode + dm + 3) % 3;
@@ -216,7 +216,7 @@ public partial class Game {
         if (df != 0) { ci = (ci + df + caps.Length) % caps.Length; s.fpsCap = caps[ci]; Plat.limiter.SetTarget(s.fpsCap); s.Save(); }
         y = y + 50;
         // ---- 声音 ----
-        G.TextL(x, y + 10, Tx.T("set.audio"), Art.RedDark, 14, true); y = y + 26;
+        G.FitL(x, y + 10, 400, Tx.T("set.audio"), Art.RedDark, 14, 9, true); y = y + 26;
         bool ac = false;
         int a0 = this.Stepper("vm", x, y, Tx.T("set.master"), Pct(s.master)); if (a0 != 0) { s.master = StepVol(s.master, a0); ac = true; } y = y + 38;
         int a1 = this.Stepper("vu", x, y, Tx.T("set.music"), Pct(s.music)); if (a1 != 0) { s.music = StepVol(s.music, a1); ac = true; } y = y + 38;
@@ -225,22 +225,22 @@ public partial class Game {
         int a4 = this.Stepper("mute", x, y, Tx.T("set.mute"), s.muted ? Tx.T("set.on") : Tx.T("set.off")); if (a4 != 0) { s.muted = !s.muted; ac = true; } y = y + 50;
         if (ac) { Plat.ApplyAudio(); Sound.Button(); s.Save(); }
         // ---- 语言 ----
-        G.TextL(x, y + 10, Tx.T("set.lang"), Art.RedDark, 14, true); y = y + 26;
+        G.FitL(x, y + 10, 400, Tx.T("set.lang"), Art.RedDark, 14, 9, true); y = y + 26;
         int dl = this.Stepper("lang", x, y, Tx.T("set.lang"), Loc.NativeName(Loc.Language()));
         if (dl != 0) { string next = Loc.Next(Loc.Language(), dl); s.language = next; Loc.SetLanguage(next); s.Save(); }
 
         // ---- 按键 ----
         double kx = px + 520;
         double ky = py + 64;
-        G.TextL(kx, ky + 10, Tx.T("set.keys"), Art.RedDark, 14, true); ky = ky + 26;
+        G.FitL(kx, ky + 10, 400, Tx.T("set.keys"), Art.RedDark, 14, 9, true); ky = ky + 26;
         for (int i = 0; i < Plat.Actions.Length; i = i + 1) {
             string act = Plat.Actions[i];
             bool listening = Plat.rebind.Listening() && Plat.rebind.action == act;
             if (i % 2 == 0) { G.RRect(kx - 8, ky - 3, 450, 36, 4, 0x14000000); }
-            G.TextL(kx, ky + 15, Tx.T("act." + act), Art.Ink, 14, false);
-            G.TextC(kx + 240, ky + 15, listening ? "…" : Plat.KeyLabel(act), listening ? Art.Red : Art.Ink, 14, true);
+            G.FitL(kx, ky + 15, 175, Tx.T("act." + act), Art.Ink, 14, 8, false);
+            G.FitC(kx + 260, ky + 15, 140, listening ? "…" : Plat.KeyLabel(act), listening ? Art.Red : Art.Ink, 14, 8, true);
             G.RRect(kx + 340, ky, 90, 30, 4, listening ? Art.Gold : Art.Jade);
-            G.TextC(kx + 385, ky + 15, Tx.T("set.rebind"), 0xFFF6EBDD, 13, true);
+            G.FitC(kx + 385, ky + 15, 84, Tx.T("set.rebind"), 0xFFF6EBDD, 13, 7, true);
             if (this.ClickK("rb" + act, kx + 340, ky, 90, 30)) {
                 if (listening) { Plat.rebind.Cancel(); } else { Plat.rebind.Begin(act, 0); this.setMsg = Tx.T("set.press"); this.setMsgT = 30; }
             }
@@ -249,11 +249,11 @@ public partial class Game {
         ky = ky + 6;
         int dc = this.Stepper("conf", kx, ky, Tx.T("set.confirmBtn"), Tx.T("set.confirm." + (Plat.SwapConfirm() ? "1" : "0")));
         if (dc != 0) { Plat.SetSwapConfirm(!Plat.SwapConfirm()); s.SetInt("padConfirmEast", Plat.SwapConfirm() ? 1 : 0); s.Save(); }
-        if (this.setMsg != null && this.setMsgT > 0) { G.TextC(kx + 220, ky + 50, this.setMsg, Art.Red, 14, true); }
+        if (this.setMsg != null && this.setMsgT > 0) { G.FitC(kx + 220, ky + 50, 440, this.setMsg, Art.Red, 14, 8, true); }
 
         // ---- 底部 ----
         G.RRect(px + 40, py + ph - 56, 180, 40, 5, 0xFFB0A490);
-        G.TextC(px + 130, py + ph - 36, Tx.T("set.defaults"), 0xFFF6EBDD, 15, true);
+        G.FitC(px + 130, py + ph - 36, 170, Tx.T("set.defaults"), 0xFFF6EBDD, 15, 8, true);
         if (this.ClickK("defaults", px + 40, py + ph - 56, 180, 40)) {
             s.ResetAll();
             Plat.rebind.ResetAll();
@@ -264,7 +264,7 @@ public partial class Game {
             s.Save();
         }
         G.RRect(px + pw - 220, py + ph - 56, 180, 40, 5, Art.Red);
-        G.TextC(px + pw - 130, py + ph - 36, Tx.T("set.back"), 0xFFF6EBDD, 16, true);
+        G.FitC(px + pw - 130, py + ph - 36, 170, Tx.T("set.back"), 0xFFF6EBDD, 16, 8, true);
         if (this.ClickK("setback", px + pw - 220, py + ph - 56, 180, 40)) { this.CloseSettings(); }
     }
 
@@ -291,8 +291,8 @@ public partial class Game {
         G.Shadow(px, py, pw, ph, 6, 20, 0x80000000);
         G.RRect(px, py, pw, ph, 6, 0xFFF4EEDF);
         G.RStroke(px, py, pw, ph, 6, Art.Ink, 1.5);
-        G.TextC(px + pw / 2, py + 34, Tx.T("ach.title"), Art.Ink, 26, true);
-        G.TextC(px + pw / 2, py + 64, Tx.F2("ach.got", Convert.ToString(this.profile.Got()), Convert.ToString(Ach.Count)) + "    累计结丹 " + Convert.ToString(this.profile.cores) + "  斩妖 " + Convert.ToString(this.profile.beasts), Art.InkMid, 13, false);
+        G.FitC(px + pw / 2, py + 34, 600, Tx.T("ach.title"), Art.Ink, 26, 14, true);
+        G.FitC(px + pw / 2, py + 64, pw - 60, Tx.F2("ach.got", Convert.ToString(this.profile.Got()), Convert.ToString(Ach.Count)) + Loc.FOr("ach.totals", "    累计结丹 {0}  斩妖 {1}", Convert.ToString(this.profile.cores), Convert.ToString(this.profile.beasts)), Art.InkMid, 13, 8, false);
         for (int i = 0; i < Ach.Count; i = i + 1) {
             int col = i % 3;
             int row = i / 3;
@@ -302,11 +302,11 @@ public partial class Game {
             G.RRect(x, y, 306, 50, 4, got ? 0xFFF0E2C4 : 0xFFE6DFD0);
             if (got) { Art.Seal(x + 24, y + 25, 30, Txt.First(Ach.Name(i))); }
             else { G.RRect(x + 9, y + 10, 30, 30, 4, 0xFFC8C0B0); G.TextC(x + 24, y + 25, "?", 0xFFF4EEDF, 16, true); }
-            G.TextL(x + 48, y + 16, Ach.Name(i), got ? Art.Ink : Art.InkLight, 14, true);
-            G.TextL(x + 48, y + 36, Ach.Desc(i), got ? Art.InkMid : Art.InkLight, 11, false);
+            G.FitL(x + 48, y + 16, 250, Ach.Name(i), got ? Art.Ink : Art.InkLight, 14, 8, true);
+            G.FitL(x + 48, y + 36, 250, Ach.Desc(i), got ? Art.InkMid : Art.InkLight, 11, 7, false);
         }
         G.RRect(px + pw - 220, py + ph - 56, 180, 40, 5, Art.Red);
-        G.TextC(px + pw - 130, py + ph - 36, Tx.T("set.back"), 0xFFF6EBDD, 16, true);
+        G.FitC(px + pw - 130, py + ph - 36, 170, Tx.T("set.back"), 0xFFF6EBDD, 16, 8, true);
         if (this.ClickK("achback", px + pw - 220, py + ph - 56, 180, 40)) { this.showAch = false; Plat.nav.Reset(); }
     }
 
@@ -323,8 +323,8 @@ public partial class Game {
         G.RRect(x, y, w, 56, 4, G.A(0xF8F4EEDF, a));
         G.RStroke(x, y, w, 56, 4, G.A(Art.Gold, a), 1.5);
         Art.Seal(x + 28, y + 28, 34, Txt.First(Ach.Name(id)));
-        G.TextL(x + 54, y + 18, Tx.T("ach.toast"), G.A(Art.RedDark, a), 11, true);
-        G.TextL(x + 54, y + 38, Ach.Name(id), G.A(Art.Ink, a), 15, true);
+        G.FitL(x + 54, y + 18, w - 62, Tx.T("ach.toast"), G.A(Art.RedDark, a), 11, 7, true);
+        G.FitL(x + 54, y + 38, w - 62, Ach.Name(id), G.A(Art.Ink, a), 15, 8, true);
     }
 
     public void TickMenus(double dt) { if (this.setMsgT > 0) { this.setMsgT = this.setMsgT - dt; } }

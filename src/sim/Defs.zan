@@ -115,15 +115,16 @@ public class Bld {
         if (b == Array) { return L.T("bld.array", "聚灵阵"); }
         return L.T("bld.store", "库房");
     }
+    // 印章字是美术（朱印），各语言都用汉字，不走语言包
     public static string Glyph(int b) {
-        if (b == Hall) { return L.T("bld.hall.glyph", "殿"); }
-        if (b == Dorm) { return L.T("bld.dorm.glyph", "舍"); }
-        if (b == Field) { return L.T("bld.field.glyph", "田"); }
-        if (b == Medit) { return L.T("bld.medit.glyph", "静"); }
-        if (b == Alchemy) { return L.T("bld.alchemy.glyph", "丹"); }
-        if (b == Forge) { return L.T("bld.forge.glyph", "器"); }
-        if (b == Array) { return L.T("bld.array.glyph", "阵"); }
-        return L.T("bld.store.glyph", "库");
+        if (b == Hall) { return "殿"; }
+        if (b == Dorm) { return "舍"; }
+        if (b == Field) { return "田"; }
+        if (b == Medit) { return "静"; }
+        if (b == Alchemy) { return "丹"; }
+        if (b == Forge) { return "器"; }
+        if (b == Array) { return "阵"; }
+        return "库";
     }
     public static string Desc(int b) {
         if (b == Dorm) { return L.T("bld.dorm.desc", "一张床。睡床恢复更快，心境更好"); }
