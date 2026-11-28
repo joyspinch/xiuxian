@@ -107,7 +107,6 @@ public class PadTest {
         if (this.wait > 0) { this.wait = this.wait - 1; return false; }
         if (this.held) { Plat.vpad.ReleaseAll(0); this.held = false; this.wait = 4; return false; }
         int s = this.step;
-        if (Environment.GetEnvironmentVariable("XIUXIAN_PADDEBUG") == "1") { Console.WriteLine("step " + Convert.ToString(s) + " state=" + Convert.ToString(g.state) + " focus=" + Convert.ToString(Plat.nav.focus) + " vis=" + (Plat.nav.visible ? "1" : "0") + " n=" + Convert.ToString(Plat.nav.Count()) + " pad=" + (Plat.Pad().connected ? "1" : "0")); }
         this.step = this.step + 1;
         this.wait = 4;
         if (s == 0) { this.wait = 20; }

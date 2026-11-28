@@ -39,7 +39,6 @@ public partial class Game {
     // Update 里、绘制之前调用
     public void PadFrame(double sec) {
         Gamepad g = Plat.Pad();
-        if (Environment.GetEnvironmentVariable("XIUXIAN_PADDEBUG") == "1" && g.AnyPressed()) { Console.WriteLine("padframe pressed S=" + (g.Pressed(Btn.South) ? "1" : "0") + " conn=" + (g.connected ? "1" : "0")); }
         this.padActiveFrame = g.connected && Plat.UsingPad();
         if (!g.connected) { return; }
         int ok = Plat.SwapConfirm() ? Btn.East : Btn.South;
