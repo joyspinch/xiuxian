@@ -8,6 +8,8 @@ VER="${1:-0.1.0}"; shift || true
 ICON_ARGS=()
 if [ -f assets/icon-1024.png ]; then ICON_ARGS=(--icon "$PWD/assets/icon-1024.png"); fi
 export COMMON="${COMMON:-../common}"
+# 交叉目标链接 libobjc（common/input、platform 的 DllImport("objc")）需要 SDK 里的 .tbd
+export ZAN_LIB_PATH="${ZAN_LIB_PATH:-$(xcrun --show-sdk-path)/usr/lib}"
 exec ../tools/release/package-mac.sh "$PWD" --name 云墨宗 --name-en "Yunmo Sect" \
   --bundle-id com.zangames.yunmozong --version "$VER" --exe xiuxian \
   --category public.app-category.simulation-games \
