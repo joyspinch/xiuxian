@@ -28,3 +28,45 @@ exe=<unknown>
 
 2026-11-27 13:03:06 soft runtime error: src/main.zan:138:43: runtime error: null reference where an object is required (member access)
 
+2026-11-27 17:04:10 soft runtime error: view/Plat.zan:132:61: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:04:10 soft runtime error: src/main.zan:271:50: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:04:10 soft runtime error: src/FocusNav.zan:67:33: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:05:37 soft runtime error: view/Plat.zan:132:61: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:05:37 soft runtime error: src/main.zan:271:50: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:05:37 soft runtime error: src/FocusNav.zan:67:33: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:06:03 soft runtime error: view/Plat.zan:132:61: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:06:03 soft runtime error: src/main.zan:271:50: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:06:03 soft runtime error: src/FocusNav.zan:67:33: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:06:36 soft runtime error: view/Plat.zan:132:61: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:06:36 soft runtime error: src/main.zan:271:50: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:06:36 soft runtime error: src/FocusNav.zan:67:33: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:07:49 soft runtime error: view/Plat.zan:132:61: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:07:49 soft runtime error: src/main.zan:271:50: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:07:49 soft runtime error: src/FocusNav.zan:67:33: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:08:41 soft runtime error: view/Plat.zan:132:61: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:08:41 soft runtime error: src/main.zan:271:50: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:08:41 soft runtime error: src/FocusNav.zan:67:33: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:09:56 soft runtime error: view/Plat.zan:132:61: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:09:56 soft runtime error: src/main.zan:271:50: runtime error: null reference where an object is required (member access)
+
+2026-11-27 17:09:56 soft runtime error: src/FocusNav.zan:67:33: runtime error: null reference where an object is required (member access)
+

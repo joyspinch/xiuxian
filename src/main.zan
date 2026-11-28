@@ -323,18 +323,25 @@ public class Loop : IGuiHostLoop {
     static void DrawIcon(double x, double y, double s) {
         double r = s * 0.2;
         G.RGrad(x, y, s, s, r, 0xFFF1E8D4, 0xFFD9CBAE);
-        // 三层山
+        G.Glow(x + s * 0.72, y + s * 0.28, s * 0.2, 0xFFC0302C, 70);
+        G.Circle(x + s * 0.72, y + s * 0.28, s * 0.1, 0xE0B4302A);
+        // 三层山（只画在中段，底部由圆角墨带收住：墨带先画，山盖在上面，藏住墨带上方的圆角）
+        G.RRect(x, y + s * 0.6, s, s * 0.4, r, 0xFF2A2622);
+        G.VGrad(x, y + s * 0.6, s, s * 0.2, G.Lerp(0xFFF1E8D4, 0xFFD9CBAE, 0.6), G.Lerp(0xFFF1E8D4, 0xFFD9CBAE, 0.8));
+        G.Rect(x, y + s * 0.8, s, s * 0.005, 0xFF2A2622);
+        int cols = 128;
         for (int L = 0; L < 3; L = L + 1) {
             int a = L == 0 ? 0x50 : (L == 1 ? 0x90 : 0xE0);
-            for (int i = 0; i < 64; i = i + 1) {
-                double fx = i / 64.0;
-                double ridge = y + s * (0.55 + L * 0.12) - Math.Sin(fx * (5 + L * 2) + L) * s * (0.1 - L * 0.02) - Math.Abs(Math.Sin(fx * 17 + L)) * s * 0.03;
-                double bottom = y + s - r * 0.3;
-                if (ridge < bottom) { G.Rect(x + fx * s, ridge, s / 64.0 + 1, bottom - ridge, (a << 24) | 0x2A2622); }
+            for (int i = 0; i < cols; i = i + 1) {
+                double fx = (double)i / cols;
+                double ridge = y + s * (0.52 + L * 0.1) - Math.Sin(fx * (5 + L * 2) + L) * s * (0.08 - L * 0.015) - Math.Abs(Math.Sin(fx * 17 + L)) * s * 0.025;
+                double bottom = y + s * 0.8;
+                double cx0 = x + fx * s;
+                double cx1 = x + (fx + 1.0 / cols) * s;
+                if (ridge < bottom) { G.Rect(cx0, ridge, cx1 - cx0, bottom - ridge, (a << 24) | 0x2A2622); }
             }
         }
-        G.Glow(x + s * 0.72, y + s * 0.26, s * 0.2, 0xFFC0302C, 70);
-        G.Circle(x + s * 0.72, y + s * 0.26, s * 0.1, 0xE0B4302A);
+        // 左右两侧把山的方角盖回圆角底色之外
         Art.Seal(x + s * 0.32, y + s * 0.34, s * 0.36, "云");
         G.RStroke(x + s * 0.03, y + s * 0.03, s * 0.94, s * 0.94, r * 0.85, 0x902A2622, s * 0.012);
     }
