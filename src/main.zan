@@ -217,8 +217,9 @@ public class Loop : IGuiHostLoop {
     int lastHostMy = -99999;
 
     public void Start(GuiHost host) {
+        // 默认 CPU 后端（与 common/kit 一致）：打包版 GL 驱动每个图元都 zgl_flush，本作上千图元/帧时帧率塌到个位数
         string be = Environment.GetEnvironmentVariable("XIUXIAN_BACKEND");
-        if (be == "cpu") { Canvas.SetBackend(0); } else if (be == "gl") { Canvas.SetBackend(1); }
+        if (be == "gl") { Canvas.SetBackend(1); } else { Canvas.SetBackend(0); }
         string ic = Environment.GetEnvironmentVariable("XIUXIAN_ICON");
         if (ic != null && ic != "") { this.game = new Game(); return; }
         if (!Plat.Init(host)) { host.RequestStop(); return; }
