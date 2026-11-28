@@ -148,7 +148,64 @@ public class PadTest {
     }
 }
 
+// 设置窗口实测：XIUXIAN_SETTEST=1（必须同时给 ZAN_DATA_DIR，不碰玩家数据）。真走 Display：进/出全屏、改音量/帧率/改键/语言并检查落盘。
+public class SetTest {
+    int step;
+    double wait;
+    public int fails;
+    int retry;
+    string dir;
+    public SetTest(string dir) { this.dir = dir; }
+    void Check(bool ok, string what) { Console.WriteLine("SET-CHECK " + what + " " + (ok ? "ok" : "FAIL")); if (!ok) { this.fails = this.fails + 1; } }
+    void Shot(string n) { if (this.dir != null && this.dir != "") { Snap.Window(this.dir + "/" + n + ".png"); } }
+    public bool Tick(Game g, GuiHost host, double sec) {
+        if (this.wait > 0) { this.wait = this.wait - sec; return false; }
+        int s = this.step;
+        this.step = this.step + 1;
+        this.wait = 0.1;
+        Settings st = Plat.settings;
+        if (s == 0) { this.wait = 0.5; }
+        else if (s == 1) { g.OpenSettings(); this.wait = 0.4; }
+        else if (s == 2) { this.Shot("set-zh"); st.windowMode = Display.SetMode(host, Display.Borderless); this.wait = 2.0; }
+        else if (s == 3) { this.Check(Display.IsFullscreen(host), "进入无边框全屏"); if (Environment.GetEnvironmentVariable("XIUXIAN_FSSHOT") == "1") { this.Shot("set-fullscreen"); } st.windowMode = Display.SetMode(host, Display.Windowed, 1024, 576, 0); this.wait = 2.0; }
+        else if (s == 4) {
+            if (Display.IsFullscreen(host) && this.retry < 20) {
+                this.retry = this.retry + 1; this.step = 4; this.wait = 0.5;
+                if (this.retry % 4 == 0) { Plat.settings.windowMode = Display.SetMode(host, Display.Windowed, 1280, 720, 0); Console.WriteLine("  重发退出全屏"); }
+                if (Environment.GetEnvironmentVariable("XIUXIAN_FSDEBUG") == "1") { Console.WriteLine("  fs mode=" + Convert.ToString(Display.Mode())); }
+                return false;
+            }
+            Console.WriteLine("  退出等待 " + Convert.ToString(this.retry * 30) + " 帧");
+            this.retry = 0;
+            this.Check(!Display.IsFullscreen(host), "退回窗口"); Plat.ToggleFullscreen(); this.wait = 2.5; }
+        else if (s == 5) { this.Check(Display.IsFullscreen(host) && st.windowMode == Display.Borderless, "F11 切全屏"); Plat.ToggleFullscreen(); this.wait = 2.5; }
+        else if (s == 6) {
+            if (Display.IsFullscreen(host) && this.retry < 20) { this.retry = this.retry + 1; this.step = 6; this.wait = 0.5; return false; }
+            this.retry = 0;
+            this.Check(!Display.IsFullscreen(host), "F11 退全屏");
+            st.master = 0.5; st.music = 0.3; st.fpsCap = 30; Plat.limiter.SetTarget(30); Plat.ApplyAudio(); st.Save();
+            Plat.rebind.Begin("bell", 0);
+            int r = Plat.rebind.Feed(Vk.Letter("k"));
+            this.Check(r == KeyRebind.Bound && Plat.IsKey("bell", Vk.Letter("k")), "改键 鸣钟→K");
+            st.language = "en"; Loc.SetLanguage("en"); st.Save();
+            this.wait = 1.0;
+        }
+        else if (s == 7) {
+            this.Check(Plat.limiter.lastFrameMs > 25, "帧率上限 30 生效（实测帧间隔 " + Convert.ToString((int)Plat.limiter.lastFrameMs) + "ms）");
+            this.Shot("set-en");
+            Settings re = new Settings(st.path);
+            re.DefaultBinding("bell", Vk.Letter("r"));
+            re.Load();
+            this.Check(re.master == 0.5 && re.fpsCap == 30 && re.language == "en" && re.Keys("bell").IndexOf(Vk.Letter("k")) >= 0, "设置落盘并可读回");
+            st.ResetAll(); Plat.rebind.ResetAll(); st.language = "zh"; Loc.SetLanguage("zh"); Plat.limiter.SetTarget(0); st.Save();
+        }
+        else { Console.WriteLine(this.fails == 0 ? "XIUXIAN_SETTEST_OK" : "XIUXIAN_SETTEST_FAIL " + Convert.ToString(this.fails)); return true; }
+        return false;
+    }
+}
+
 public class Loop : IGuiHostLoop {
+    SetTest setTest;
     Game game;
     Director director;
     PadTest padTest;
@@ -159,6 +216,8 @@ public class Loop : IGuiHostLoop {
     int lastHostMy = -99999;
 
     public void Start(GuiHost host) {
+        string be = Environment.GetEnvironmentVariable("XIUXIAN_BACKEND");
+        if (be == "cpu") { Canvas.SetBackend(0); } else if (be == "gl") { Canvas.SetBackend(1); }
         string ic = Environment.GetEnvironmentVariable("XIUXIAN_ICON");
         if (ic != null && ic != "") { this.game = new Game(); return; }
         if (!Plat.Init(host)) { host.RequestStop(); return; }
@@ -169,6 +228,7 @@ public class Loop : IGuiHostLoop {
         string tour = Environment.GetEnvironmentVariable("XIUXIAN_TOUR");
         if (tour != null && tour != "") { this.director = new Director(tour); }
         if (Plat.vpad != null) { this.padTest = new PadTest(); }
+        if (Environment.GetEnvironmentVariable("XIUXIAN_SETTEST") == "1") { this.setTest = new SetTest(Environment.GetEnvironmentVariable("XIUXIAN_SHOTS")); }
         string sm = Environment.GetEnvironmentVariable("XIUXIAN_SMOKE");
         if (sm == "1") {
             string fr = Environment.GetEnvironmentVariable("XIUXIAN_FRAMES");
@@ -218,6 +278,7 @@ public class Loop : IGuiHostLoop {
         if (Plat.QuitRequested()) { this.Quit(host); return; }
         if (this.director != null && this.director.Tick(g)) { host.RequestStop(); }
         if (this.padTest != null && this.padTest.Tick(g)) { host.RequestStop(); }
+        if (this.setTest != null && this.setTest.Tick(g, host, sec)) { host.RequestStop(); }
         g.PadFrame(sec);
         g.ApplyPadCursor();
         this.updates = this.updates + 1;
