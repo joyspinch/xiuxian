@@ -12,7 +12,7 @@ public class Ach {
             "开山立派", "春耕秋收", "安居", "静室问道", "初炉丹成", "器成", "聚灵成阵", "初试锋芒",
             "斩妖三十", "屠王", "熬过寒冬", "三年之约", "练气圆满", "筑基", "三人筑基", "金丹大道",
             "两年结丹", "护法同心", "人丁兴旺", "天灵根", "无一伤亡", "风水先生", "天谴" };
-        return id >= 0 && id < n.Length ? n[id] : "?";
+        return id >= 0 && id < n.Length ? L.T("ach." + Convert.ToString(id) + ".name", n[id]) : "?";
     }
     public static string Desc(int id) {
         string[] n = new string[] {
@@ -21,7 +21,7 @@ public class Ach {
             "一名弟子练气九层", "一名弟子筑基", "同时有 3 名筑基以上的弟子", "一名弟子结成金丹",
             "开山两年内结成金丹", "渡劫时有同门护法，且渡劫成功", "同时有 12 名弟子", "收入一名天灵根弟子",
             "第一年结束时无人陨落", "弟子在灵气 ≥2 且五行相合的静室里修炼", "有弟子渡劫失败，身死道消" };
-        return id >= 0 && id < n.Length ? n[id] : "";
+        return id >= 0 && id < n.Length ? L.T("ach." + Convert.ToString(id) + ".desc", n[id]) : "";
     }
     public static string ApiName(int id) { return "ACH_" + Convert.ToString(id); }
 
@@ -46,7 +46,7 @@ public class Ach {
             }
         }
         bool trialDeath = false;
-        for (int i = 0; i < s.deathLog.Count; i = i + 1) { if (s.deathLog[i].IndexOf("渡劫失败") >= 0) { trialDeath = true; } }
+        for (int i = 0; i < s.deathLog.Count; i = i + 1) { if (Msg.Key(s.deathLog[i]) == "cause.trib") { trialDeath = true; } }
         Ach.Try(got, nu, 0, true);
         Ach.Try(got, nu, 1, s.foodProduced > 0);
         Ach.Try(got, nu, 2, w.CountBuilt(Bld.Dorm) >= 5);

@@ -12,8 +12,8 @@ public class Smoke {
         for (int r = 0; r < Res.Count; r = r + 1) { Smoke.Check(s.stock[r] >= 0, tag + " 库存非负 " + Res.Name(r)); }
         for (int i = 0; i < s.ds.Count; i = i + 1) {
             Disciple d = s.ds[i];
-            Smoke.Check(d.px >= 0 && d.py >= 0 && d.px < World.W && d.py < World.H, tag + " 弟子在图内 " + d.name);
-            Smoke.Check(s.world.Passable(d.Tile()) || d.path.Count > 0, tag + " 弟子站在可走格 " + d.name);
+            Smoke.Check(d.px >= 0 && d.py >= 0 && d.px < World.W && d.py < World.H, tag + " 弟子在图内 " + d.Name());
+            Smoke.Check(s.world.Passable(d.Tile()) || d.path.Count > 0, tag + " 弟子站在可走格 " + d.Name());
             Smoke.Check(d.level >= 0 && d.level <= Realm.Core, tag + " 境界合法");
             Smoke.Check(d.hunger >= 0 && d.hunger <= 100 && d.energy >= 0 && d.energy <= 100, tag + " 需求范围");
         }

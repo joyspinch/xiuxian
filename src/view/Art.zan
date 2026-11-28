@@ -424,9 +424,9 @@ public class Art {
         }
         if (d.mood < 20) { G.TextC(cx + 6, cy - 12, "…", Art.RedDark, 9, true); }
         if (sel || hover) {
-            double w = G.Measure(d.name, 10) + 8;
+            double w = G.Measure(d.Name(), 10) + 8;
             G.RRect(cx - w / 2, cy - 26, w, 13, 3, 0xD0F4EEDF);
-            G.TextC(cx, cy - 19.5, d.name, Art.Ink, 10, true);
+            G.TextC(cx, cy - 19.5, d.Name(), Art.Ink, 10, true);
         }
     }
 

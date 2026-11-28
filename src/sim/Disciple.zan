@@ -4,10 +4,13 @@ using System.Collections.Generic;
 namespace Xx;
 
 public class Thought {
-    public string text;
+    public string key;
+    public string zh;
+    public string arg;
     public double value;
     public double hours;   // -1：状态念头（每时重算）
-    public Thought(string text, double value, double hours) { this.text = text; this.value = value; this.hours = hours; }
+    public Thought(string key, string zh, double value, double hours) { this.key = key; this.zh = zh; this.arg = ""; this.value = value; this.hours = hours; }
+    public string Text() { return Msg.Render(this.key, this.zh, Msg.A(this.arg)); }
 }
 
 // 活动
@@ -31,30 +34,31 @@ public class Act {
     public const int Heal = 16;
     public const int Equip = 17;
     public static string Name(int a) {
-        if (a == Idle) { return "发呆"; }
-        if (a == Wander) { return "心神不宁，四处游荡"; }
-        if (a == Eat) { return "去吃饭"; }
-        if (a == Sleep) { return "睡觉"; }
-        if (a == Harvest) { return "采集"; }
-        if (a == Haul) { return "搬运入库"; }
-        if (a == Field) { return "侍弄灵田"; }
-        if (a == Build) { return "建造"; }
-        if (a == Craft) { return "开炉"; }
-        if (a == Cultivate) { return "打坐修炼"; }
-        if (a == Fight) { return "迎战妖兽"; }
-        if (a == Flee) { return "躲避妖兽"; }
-        if (a == Breakthrough) { return "冲击瓶颈"; }
-        if (a == Tribulation) { return "渡劫"; }
-        if (a == Protect) { return "为同门护法"; }
-        if (a == Desert) { return "叛出宗门"; }
-        if (a == Heal) { return "取丹疗伤"; }
-        return "去领法器";
+        if (a == Idle) { return L.T("act.idle", "发呆"); }
+        if (a == Wander) { return L.T("act.wander", "心神不宁，四处游荡"); }
+        if (a == Eat) { return L.T("act.eat", "去吃饭"); }
+        if (a == Sleep) { return L.T("act.sleep", "睡觉"); }
+        if (a == Harvest) { return L.T("act.harvest", "采集"); }
+        if (a == Haul) { return L.T("act.haul", "搬运入库"); }
+        if (a == Field) { return L.T("act.field", "侍弄灵田"); }
+        if (a == Build) { return L.T("act.build", "建造"); }
+        if (a == Craft) { return L.T("act.craft", "开炉"); }
+        if (a == Cultivate) { return L.T("act.cultivate", "打坐修炼"); }
+        if (a == Fight) { return L.T("act.fight", "迎战妖兽"); }
+        if (a == Flee) { return L.T("act.flee", "躲避妖兽"); }
+        if (a == Breakthrough) { return L.T("act.break", "冲击瓶颈"); }
+        if (a == Tribulation) { return L.T("act.trib", "渡劫"); }
+        if (a == Protect) { return L.T("act.protect", "为同门护法"); }
+        if (a == Desert) { return L.T("act.desert", "叛出宗门"); }
+        if (a == Heal) { return L.T("act.heal", "取丹疗伤"); }
+        return L.T("act.equip", "去领法器");
     }
 }
 
 public class Disciple {
     public int id;
-    public string name;
+    public string nameCode = "";
+    public string Name() { return Names.Display(this.nameCode); }
     public bool[] root = new bool[5];
     public int rootCount;
     public int mainElem;
@@ -104,12 +108,16 @@ public class Disciple {
     public bool Has(int t) { return this.traits.Contains(t); }
     public bool Active() { return this.alive && !this.gone; }
 
-    public string RootName() {
+    public int RootBits() { int b = 0; for (int e = 0; e < 5; e = e + 1) { if (this.root[e]) { b = b | (1 << e); } } return b; }
+    public string RootName() { return Disciple.RootNameOf(this.RootBits()); }
+    public static string RootNameOf(int bits) {
         string s = "";
-        for (int e = 0; e < 5; e = e + 1) { if (this.root[e]) { s = s + Wx.Name(e); } }
-        if (this.rootCount == 1) { return "天灵根·" + s; }
-        if (this.rootCount == 5) { return "杂灵根"; }
-        return s + "灵根";
+        int n = 0;
+        string sep = L.T("wx.sep", "");
+        for (int e = 0; e < 5; e = e + 1) { if ((bits & (1 << e)) != 0) { s = s + (s == "" ? "" : sep) + Wx.Name(e); n = n + 1; } }
+        if (n == 1) { return L.F("root.heaven", "天灵根·{0}", s); }
+        if (n == 5) { return L.T("root.mixed", "杂灵根"); }
+        return L.F("root.n", "{0}灵根", s);
     }
     public double RootMult() {
         if (this.rootCount == 1) { return 2.0; }
@@ -154,11 +162,14 @@ public class Disciple {
         return r;
     }
 
-    public void AddThought(string text, double v, double hours) {
+    public void AddThought(string key, string zh, double v, double hours) { this.AddThoughtA(key, zh, "", v, hours); }
+    public void AddThoughtA(string key, string zh, string arg, double v, double hours) {
         for (int i = 0; i < this.thoughts.Count; i = i + 1) {
-            if (this.thoughts[i].text == text) { this.thoughts[i].hours = Math.Max(this.thoughts[i].hours, hours); return; }
+            if (this.thoughts[i].key == key && this.thoughts[i].arg == arg) { this.thoughts[i].hours = Math.Max(this.thoughts[i].hours, hours); return; }
         }
-        this.thoughts.Add(new Thought(text, v, hours));
+        Thought t = new Thought(key, zh, v, hours);
+        t.arg = arg;
+        this.thoughts.Add(t);
     }
 
     public void ClearPath() { this.path.Clear(); }

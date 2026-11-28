@@ -50,25 +50,25 @@ public class Res {
     public const int Artifact = 7;   // 法器
     public const int Count = 8;
     public static string Name(int r) {
-        if (r == Food) { return "粮"; }
-        if (r == Wood) { return "木"; }
-        if (r == Stone) { return "石"; }
-        if (r == Herb) { return "草"; }
-        if (r == PillQi) { return "聚气丹"; }
-        if (r == PillHeal) { return "疗伤丹"; }
-        if (r == PillFound) { return "筑基丹"; }
-        return "法器";
+        if (r == Food) { return L.T("res.food", "粮"); }
+        if (r == Wood) { return L.T("res.wood", "木"); }
+        if (r == Stone) { return L.T("res.stone", "石"); }
+        if (r == Herb) { return L.T("res.herb", "草"); }
+        if (r == PillQi) { return L.T("res.pillqi", "聚气丹"); }
+        if (r == PillHeal) { return L.T("res.pillheal", "疗伤丹"); }
+        if (r == PillFound) { return L.T("res.pillfound", "筑基丹"); }
+        return L.T("res.artifact", "法器");
     }
 }
 
 // 五行：0 金 1 木 2 水 3 火 4 土
 public class Wx {
     public static string Name(int e) {
-        if (e == 0) { return "金"; }
-        if (e == 1) { return "木"; }
-        if (e == 2) { return "水"; }
-        if (e == 3) { return "火"; }
-        if (e == 4) { return "土"; }
+        if (e == 0) { return L.T("wx.metal", "金"); }
+        if (e == 1) { return L.T("wx.wood", "木"); }
+        if (e == 2) { return L.T("wx.water", "水"); }
+        if (e == 3) { return L.T("wx.fire", "火"); }
+        if (e == 4) { return L.T("wx.earth", "土"); }
         return "—";
     }
     // 相生：a 生 b
@@ -106,34 +106,34 @@ public class Bld {
     public const int Count = 8;
 
     public static string Name(int b) {
-        if (b == Hall) { return "山门大殿"; }
-        if (b == Dorm) { return "寝舍"; }
-        if (b == Field) { return "灵田"; }
-        if (b == Medit) { return "静室"; }
-        if (b == Alchemy) { return "丹房"; }
-        if (b == Forge) { return "器坊"; }
-        if (b == Array) { return "聚灵阵"; }
-        return "库房";
+        if (b == Hall) { return L.T("bld.hall", "山门大殿"); }
+        if (b == Dorm) { return L.T("bld.dorm", "寝舍"); }
+        if (b == Field) { return L.T("bld.field", "灵田"); }
+        if (b == Medit) { return L.T("bld.medit", "静室"); }
+        if (b == Alchemy) { return L.T("bld.alchemy", "丹房"); }
+        if (b == Forge) { return L.T("bld.forge", "器坊"); }
+        if (b == Array) { return L.T("bld.array", "聚灵阵"); }
+        return L.T("bld.store", "库房");
     }
     public static string Glyph(int b) {
-        if (b == Hall) { return "殿"; }
-        if (b == Dorm) { return "舍"; }
-        if (b == Field) { return "田"; }
-        if (b == Medit) { return "静"; }
-        if (b == Alchemy) { return "丹"; }
-        if (b == Forge) { return "器"; }
-        if (b == Array) { return "阵"; }
-        return "库";
+        if (b == Hall) { return L.T("bld.hall.glyph", "殿"); }
+        if (b == Dorm) { return L.T("bld.dorm.glyph", "舍"); }
+        if (b == Field) { return L.T("bld.field.glyph", "田"); }
+        if (b == Medit) { return L.T("bld.medit.glyph", "静"); }
+        if (b == Alchemy) { return L.T("bld.alchemy.glyph", "丹"); }
+        if (b == Forge) { return L.T("bld.forge.glyph", "器"); }
+        if (b == Array) { return L.T("bld.array.glyph", "阵"); }
+        return L.T("bld.store.glyph", "库");
     }
     public static string Desc(int b) {
-        if (b == Dorm) { return "一张床。睡床恢复更快，心境更好"; }
-        if (b == Field) { return "播种后 3 日成熟，收 8 粮；冬季停长"; }
-        if (b == Medit) { return "在此修炼 ×1.5（别处 ×0.6），吃脚下灵气与风水"; }
-        if (b == Alchemy) { return "灵草炼成聚气丹 / 疗伤丹 / 筑基丹"; }
-        if (b == Forge) { return "矿石与木炼成法器：战力 ×1.6，天劫减伤"; }
-        if (b == Array) { return "半径 3 内灵气 +1.0；属土"; }
-        if (b == Store) { return "就近存取物资，少跑路"; }
-        return "宗门根本：存物、吃饭";
+        if (b == Dorm) { return L.T("bld.dorm.desc", "一张床。睡床恢复更快，心境更好"); }
+        if (b == Field) { return L.T("bld.field.desc", "播种后 3 日成熟，收 8 粮；冬季停长"); }
+        if (b == Medit) { return L.T("bld.medit.desc", "在此修炼 ×1.5（别处 ×0.6），吃脚下灵气与风水"); }
+        if (b == Alchemy) { return L.T("bld.alchemy.desc", "灵草炼成聚气丹 / 疗伤丹 / 筑基丹"); }
+        if (b == Forge) { return L.T("bld.forge.desc", "矿石与木炼成法器：战力 ×1.6，天劫减伤"); }
+        if (b == Array) { return L.T("bld.array.desc", "半径 3 内灵气 +1.0；属土"); }
+        if (b == Store) { return L.T("bld.store.desc", "就近存取物资，少跑路"); }
+        return L.T("bld.hall.desc", "宗门根本：存物、吃饭");
     }
     public static int CostWood(int b) {
         if (b == Dorm) { return 8; }
@@ -186,11 +186,11 @@ public class Job {
     public const int Cultivate = 4;
     public const int Count = 5;
     public static string Name(int j) {
-        if (j == Gather) { return "采集"; }
-        if (j == Build) { return "建造"; }
-        if (j == Alchemy) { return "炼丹"; }
-        if (j == Forge) { return "炼器"; }
-        return "修炼";
+        if (j == Gather) { return L.T("job.gather", "采集"); }
+        if (j == Build) { return L.T("job.build", "建造"); }
+        if (j == Alchemy) { return L.T("job.alchemy", "炼丹"); }
+        if (j == Forge) { return L.T("job.forge", "炼器"); }
+        return L.T("job.cultivate", "修炼");
     }
 }
 
@@ -208,28 +208,28 @@ public class Tr {
     public const int Steady = 9;     // 道心坚定
     public const int Count = 10;
     public static string Name(int t) {
-        if (t == Diligent) { return "勤勉"; }
-        if (t == Lazy) { return "懒散"; }
-        if (t == Brave) { return "好斗"; }
-        if (t == Timid) { return "怯懦"; }
-        if (t == Loner) { return "孤僻"; }
-        if (t == Gentle) { return "温厚"; }
-        if (t == Gifted) { return "悟性高"; }
-        if (t == Glutton) { return "贪嘴"; }
-        if (t == Alchemist) { return "丹痴"; }
-        return "道心坚定";
+        if (t == Diligent) { return L.T("trait.diligent", "勤勉"); }
+        if (t == Lazy) { return L.T("trait.lazy", "懒散"); }
+        if (t == Brave) { return L.T("trait.brave", "好斗"); }
+        if (t == Timid) { return L.T("trait.timid", "怯懦"); }
+        if (t == Loner) { return L.T("trait.loner", "孤僻"); }
+        if (t == Gentle) { return L.T("trait.gentle", "温厚"); }
+        if (t == Gifted) { return L.T("trait.gifted", "悟性高"); }
+        if (t == Glutton) { return L.T("trait.glutton", "贪嘴"); }
+        if (t == Alchemist) { return L.T("trait.alchemist", "丹痴"); }
+        return L.T("trait.steady", "道心坚定");
     }
     public static string Desc(int t) {
-        if (t == Diligent) { return "干活 +25%"; }
-        if (t == Lazy) { return "干活 −25%，偶尔偷懒"; }
-        if (t == Brave) { return "战力 ×1.3，妖兽来了主动迎战"; }
-        if (t == Timid) { return "战力 ×0.7，遇妖兽先逃"; }
-        if (t == Loner) { return "附近人多时心境下降"; }
-        if (t == Gentle) { return "同门心境 +（近处）"; }
-        if (t == Gifted) { return "修炼 ×1.3"; }
-        if (t == Glutton) { return "饿得快，吃饱了很开心"; }
-        if (t == Alchemist) { return "炼丹快 50%"; }
-        return "突破成功率 +15%，心境不易崩";
+        if (t == Diligent) { return L.T("trait.diligent.desc", "干活 +25%"); }
+        if (t == Lazy) { return L.T("trait.lazy.desc", "干活 −25%，偶尔偷懒"); }
+        if (t == Brave) { return L.T("trait.brave.desc", "战力 ×1.3，妖兽来了主动迎战"); }
+        if (t == Timid) { return L.T("trait.timid.desc", "战力 ×0.7，遇妖兽先逃"); }
+        if (t == Loner) { return L.T("trait.loner.desc", "附近人多时心境下降"); }
+        if (t == Gentle) { return L.T("trait.gentle.desc", "同门心境 +（近处）"); }
+        if (t == Gifted) { return L.T("trait.gifted.desc", "修炼 ×1.3"); }
+        if (t == Glutton) { return L.T("trait.glutton.desc", "饿得快，吃饱了很开心"); }
+        if (t == Alchemist) { return L.T("trait.alchemist.desc", "炼丹快 50%"); }
+        return L.T("trait.steady.desc", "突破成功率 +15%，心境不易崩");
     }
     // 互斥
     public static bool Clash(int a, int b) {
@@ -244,15 +244,16 @@ public class Realm {
     public const int FoundStart = 9;
     public const int Core = 12;
     public static string Name(int lv) {
-        if (lv < 9) { return "练气" + Realm.Num(lv + 1) + "层"; }
-        if (lv == 9) { return "筑基初期"; }
-        if (lv == 10) { return "筑基中期"; }
-        if (lv == 11) { return "筑基后期"; }
-        return "金丹";
+        if (lv < 9) { return L.F("realm.qi", "练气{0}层", Realm.Num(lv + 1)); }
+        if (lv == 9) { return L.T("realm.found1", "筑基初期"); }
+        if (lv == 10) { return L.T("realm.found2", "筑基中期"); }
+        if (lv == 11) { return L.T("realm.found3", "筑基后期"); }
+        return L.T("realm.core", "金丹");
     }
+    // 序数（层数、年、日）：中日用汉字数字，其他语言用阿拉伯数字（由 num.N 键决定）
     public static string Num(int n) {
         string[] s = new string[] { "零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十" };
-        if (n >= 0 && n <= 10) { return s[n]; }
+        if (n >= 0 && n <= 10) { return L.T("num." + Convert.ToString(n), s[n]); }
         return Convert.ToString(n);
     }
     public static double Need(int lv) {
@@ -264,17 +265,32 @@ public class Realm {
     public static bool IsMajor(int lv) { return lv == 8 || lv == 11; }
 }
 
-// 名字生成（原创常见字组合）
+// 名字：存「姓下标:名下标,名下标」码，显示时按语言取字（中日繁）或拼读（其他语言），见 lang/GLOSSARY.md。
 public class Names {
-    static string[] surn = new string[] { "林", "沈", "苏", "陆", "顾", "叶", "江", "秦", "白", "温", "楚", "谢", "柳", "云", "萧", "宁", "方", "裴", "韩", "季", "姜", "孟", "许", "程" };
-    static string[] given = new string[] { "清", "远", "砚", "竹", "岚", "舟", "微", "澄", "墨", "川", "照", "眠", "衡", "晚", "知", "砺", "若", "安", "寻", "霁", "棠", "白", "鸣", "珩", "疏", "惊", "璃" };
+    public static string[] surn = new string[] { "林", "沈", "苏", "陆", "顾", "叶", "江", "秦", "白", "温", "楚", "谢", "柳", "云", "萧", "宁", "方", "裴", "韩", "季", "姜", "孟", "许", "程" };
+    public static string[] given = new string[] { "清", "远", "砚", "竹", "岚", "舟", "微", "澄", "墨", "川", "照", "眠", "衡", "晚", "知", "砺", "若", "安", "寻", "霁", "棠", "白", "鸣", "珩", "疏", "惊", "璃" };
     public static string Make(Rng r) {
-        string s = Names.surn[r.Range(Names.surn.Length)];
+        string s = Convert.ToString(r.Range(Names.surn.Length)) + ":";
         int n = 1 + r.Range(2);
         for (int i = 0; i < n; i = i + 1) {
-            string g = Names.given[r.Range(Names.given.Length)];
-            s = s + g;
+            if (i > 0) { s = s + ","; }
+            s = s + Convert.ToString(r.Range(Names.given.Length));
         }
         return s;
+    }
+    public static string Display(string code) {
+        if (code == null || code.IndexOf(":") < 0) { return code == null ? "" : code; }
+        int c = code.IndexOf(":");
+        int si = Convert.ToInt32(code.Substring(0, c));
+        List<string> gs = code.Substring(c + 1).Split(',');
+        string sur = si >= 0 && si < Names.surn.Length ? L.T("name.s." + Convert.ToString(si), Names.surn[si]) : "?";
+        string giv = "";
+        for (int i = 0; i < gs.Count; i = i + 1) {
+            if (gs[i] == "") { continue; }
+            int gi = Convert.ToInt32(gs[i]);
+            if (gi < 0 || gi >= Names.given.Length) { continue; }
+            giv = giv + L.T((i == 0 ? "name.g." : "name.g2.") + Convert.ToString(gi), Names.given[gi]);
+        }
+        return L.F("name.fmt", "{0}{1}", sur, giv);
     }
 }

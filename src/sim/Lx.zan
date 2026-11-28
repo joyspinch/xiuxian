@@ -17,3 +17,52 @@ public class L {
     public static string F(string key, string zh, string a0, string a1) { List<string> a = new List<string>(); a.Add(a0); a.Add(a1); return L.Fmt(L.T(key, zh), a); }
     public static string F(string key, string zh, string a0, string a1, string a2) { List<string> a = new List<string>(); a.Add(a0); a.Add(a1); a.Add(a2); return L.Fmt(L.T(key, zh), a); }
 }
+
+// 可重渲染的消息：纪事 / 横幅 / 念头 / 死因只存「键 + 中文缺省 + 参数」，显示时按当前语言渲染。
+// 参数里的实体用标记引用（@N 人名码、@R 境界、@B 建筑、@S 物资、@K 妖兽、@Z 季节、@D 方位、@M 内嵌消息），切换语言后旧纪事也跟着变。
+public class Msg {
+    public static string N(Disciple d) { return "@N" + d.nameCode; }
+    public static string Tk(string kind, int v) { return "@" + kind + Convert.ToString(v); }
+    public static string M(string key, string zh) { return "@M" + key + "~" + zh; }
+    public static string M(string key, string zh, string a0) { return "@M" + key + "~" + zh + "~" + a0; }
+    public static List<string> A() { return new List<string>(); }
+    public static List<string> A(string a0) { List<string> l = new List<string>(); l.Add(a0); return l; }
+    public static List<string> A(string a0, string a1) { List<string> l = Msg.A(a0); l.Add(a1); return l; }
+    public static List<string> A(string a0, string a1, string a2) { List<string> l = Msg.A(a0, a1); l.Add(a2); return l; }
+
+    public static string Arg(string a) {
+        if (a == null || !a.StartsWith("@")) { return a == null ? "" : a; }
+        string body = a.Substring(1);
+        if (body.Length == 0) { return ""; }
+        string kind = body.Substring(0, 1);
+        string rest = body.Substring(1);
+        if (kind == "N") { return Names.Display(rest); }
+        if (kind == "M") {
+            List<string> parts = rest.Split('~');
+            List<string> args = new List<string>();
+            for (int i = 2; i < parts.Count; i = i + 1) { args.Add(Msg.Arg(parts[i])); }
+            return L.Fmt(L.T(parts[0], parts.Count > 1 ? parts[1] : parts[0]), args);
+        }
+        int v = rest == "" ? 0 : Convert.ToInt32(rest);
+        if (kind == "R") { return Realm.Name(v); }
+        if (kind == "B") { return Bld.Name(v); }
+        if (kind == "S") { return Res.Name(v); }
+        if (kind == "K") { return Beast.KindName(v); }
+        if (kind == "Z") { return Sect.SeasonName(v); }
+        if (kind == "D") { return Sect.DirName(v); }
+        if (kind == "G") { return Disciple.RootNameOf(v); }
+        if (kind == "P") { return Convert.ToString(v) + "%"; }
+        return rest;
+    }
+    public static string Render(string key, string zh, List<string> args) {
+        List<string> r = new List<string>();
+        for (int i = 0; i < args.Count; i = i + 1) { r.Add(Msg.Arg(args[i])); }
+        return L.Fmt(L.T(key, zh), r);
+    }
+    public static string Key(string tok) {
+        if (tok == null || !tok.StartsWith("@M")) { return ""; }
+        string rest = tok.Substring(2);
+        int k = rest.IndexOf("~");
+        return k < 0 ? rest : rest.Substring(0, k);
+    }
+}

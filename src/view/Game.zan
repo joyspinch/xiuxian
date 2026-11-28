@@ -399,7 +399,7 @@ public partial class Game {
         Disciple sel = s.ById(this.selD);
         if (sel != null) {
             double fs = sel.FengShui(w, i);
-            line = line + "   于" + sel.name + "：" + (fs > 1.1 ? "相合 ×1.3" : (fs < 0.9 ? "相克 ×0.75" : "无碍")) + "  修炼 " + Fmt.F1(sel.CultRate(w, i, b != null && b.kind == Bld.Medit)) + "/时";
+            line = line + "   于" + sel.Name() + "：" + (fs > 1.1 ? "相合 ×1.3" : (fs < 0.9 ? "相克 ×0.75" : "无碍")) + "  修炼 " + Fmt.F1(sel.CultRate(w, i, b != null && b.kind == Bld.Medit)) + "/时";
         }
         G.TextL(Art.MX + 4, 704, line, Art.InkMid, 13, false);
     }
@@ -440,16 +440,16 @@ public partial class Game {
 
     void DrawBanner() {
         Sect s = this.s;
-        if (s.bannerT <= 0 || s.banner == "") { return; }
+        if (s.bannerT <= 0 || s.BannerText() == "") { return; }
         double a = Math.Min(1, s.bannerT / 1.0);
-        double w = G.Measure(s.banner, 22) + 70;
+        double w = G.Measure(s.BannerText(), 22) + 70;
         double x = Art.MX + World.W * Art.TS / 2 - w / 2;
         double y = Art.MY + 14;
         int col = s.bannerKind == 2 ? Art.RedDark : (s.bannerKind == 3 ? 0xFF3A2A50 : 0xFF2E4A3A);
         G.Shadow(x, y, w, 40, 4, 8, G.A(0x60000000, a));
         G.RRect(x, y, w, 40, 4, G.A(0xF2F4EEDF, a));
         G.Rect(x, y, 6, 40, G.A(col, a));
-        G.TextC(x + w / 2 + 6, y + 20, s.banner, G.A(col, a), 22, true);
+        G.TextC(x + w / 2 + 6, y + 20, s.BannerText(), G.A(col, a), 22, true);
     }
 
     // ---------------- 顶栏 ----------------
@@ -548,7 +548,7 @@ public partial class Game {
             else if (this.Hit(PX + 4, y, PW - 8, rh)) { G.RRect(PX + 4, y, PW - 8, rh, 3, 0xFFEFE5D2); }
             G.Circle(PX + 14, y + 11, 5, Art.ElemColor(d.mainElem));
             G.Ring(PX + 14, y + 11, 5, Art.Ink, 0.8);
-            G.TextL(PX + 24, y + 11, d.name, Art.Ink, 13, true);
+            G.TextL(PX + 24, y + 11, d.Name(), Art.Ink, 13, true);
             G.TextL(PX + 84, y + 11, Realm.Name(d.level), d.level >= 9 ? Art.RedDark : Art.InkMid, 12, false);
             G.RRect(PX + 160, y + 3, 34, 16, 3, 0xFFDCD0B8);
             G.TextC(PX + 177, y + 11, Job.Name(d.job), Art.Ink, 11, false);
@@ -580,13 +580,13 @@ public partial class Game {
         double x = PX + 10;
         double w = PW - 20;
         G.Line(PX + 8, y0 - 6, PX + PW - 8, y0 - 6, 0x40000000, 1);
-        G.TextL(x, y0 + 8, d.name, Art.Ink, 17, true);
-        G.TextL(x + G.Measure(d.name, 17) + 8, y0 + 9, d.RootName() + " ×" + Fmt.F1(d.RootMult()), Art.ElemColor(d.mainElem) == 0xFFE6E0CE ? Art.InkMid : Art.ElemColor(d.mainElem), 12, true);
+        G.TextL(x, y0 + 8, d.Name(), Art.Ink, 17, true);
+        G.TextL(x + G.Measure(d.Name(), 17) + 8, y0 + 9, d.RootName() + " ×" + Fmt.F1(d.RootMult()), Art.ElemColor(d.mainElem) == 0xFFE6E0CE ? Art.InkMid : Art.ElemColor(d.mainElem), 12, true);
         string tr = "";
         for (int k = 0; k < d.traits.Count; k = k + 1) { tr = tr + (k > 0 ? " · " : "") + Tr.Name(d.traits[k]); }
         G.TextL(x, y0 + 27, tr, Art.RedDark, 12, true);
         Disciple fr = s.BestFriend(d);
-        if (fr != null) { G.TextR(x + w, y0 + 27, "至交 " + fr.name, Art.InkMid, 11, false); }
+        if (fr != null) { G.TextR(x + w, y0 + 27, "至交 " + fr.Name(), Art.InkMid, 11, false); }
         double need = Realm.Need(d.level);
         G.TextL(x, y0 + 44, Realm.Name(d.level) + "  灵力 " + Fmt.I(d.qi) + "/" + Fmt.I(need), Art.Ink, 12, true);
         if (Realm.IsMajor(d.level) && d.level == 8) { G.TextR(x + w, y0 + 44, "筑基成功率 " + Fmt.Pct(s.BreakChance(d)), Art.RedDark, 11, true); }
@@ -619,7 +619,7 @@ public partial class Game {
         for (int k = 0; k < d.thoughts.Count && shown < 5; k = k + 1) {
             Thought t = d.thoughts[k];
             int col = t.value >= 0 ? Art.Jade : Art.Red;
-            G.TextL(x + 4, ty, t.text, Art.Ink, 12, false);
+            G.TextL(x + 4, ty, t.Text(), Art.Ink, 12, false);
             G.TextR(x + w, ty, (t.value >= 0 ? "+" : "") + Fmt.I(t.value), col, 12, true);
             ty = ty + 15;
             shown = shown + 1;
@@ -645,7 +645,7 @@ public partial class Game {
         if (b.craft >= 0) { G.TextL(x, yy, "炉中：" + Res.Name(b.craft) + " " + Fmt.Pct(b.craftT / Sect.RecipeTime(b.craft)), Art.Ink, 13, false); yy = yy + 20; }
         if (b.user >= 0) {
             Disciple u = s.ById(b.user);
-            if (u != null) { G.TextL(x, yy, "使用者：" + u.name, Art.Ink, 13, false); yy = yy + 20; }
+            if (u != null) { G.TextL(x, yy, "使用者：" + u.Name(), Art.Ink, 13, false); yy = yy + 20; }
         }
         if (b.kind == Bld.Medit && b.built) {
             G.TextL(x, yy, "各弟子在此修炼速度：", Art.InkMid, 12, true);
@@ -654,7 +654,7 @@ public partial class Game {
                 Disciple d = s.ds[i];
                 double r = d.CultRate(s.world, World.Idx(b.x, b.y), true);
                 double fs = d.FengShui(s.world, World.Idx(b.x, b.y));
-                G.TextL(x + 4, yy, d.name, Art.Ink, 12, false);
+                G.TextL(x + 4, yy, d.Name(), Art.Ink, 12, false);
                 G.TextL(x + 80, yy, d.RootName(), Art.InkMid, 11, false);
                 G.TextR(x + PW - 30, yy, Fmt.F1(r) + "/时" + (fs > 1.1 ? " 合" : (fs < 0.9 ? " 克" : "")), fs > 1.1 ? Art.Jade : (fs < 0.9 ? Art.Red : Art.Ink), 12, true);
                 yy = yy + 16;
@@ -706,7 +706,7 @@ public partial class Game {
                 Disciple d = s.recruits[i];
                 G.RRect(PX + 6, y, PW - 12, 54, 4, 0xFFF0E8D8);
                 G.Circle(PX + 18, y + 14, 5, Art.ElemColor(d.mainElem));
-                G.TextL(PX + 28, y + 14, d.name, Art.Ink, 14, true);
+                G.TextL(PX + 28, y + 14, d.Name(), Art.Ink, 14, true);
                 G.TextL(PX + 92, y + 14, d.RootName() + " ×" + Fmt.F1(d.RootMult()), Art.InkMid, 12, false);
                 string tr = "";
                 for (int k = 0; k < d.traits.Count; k = k + 1) { tr = tr + (k > 0 ? " · " : "") + Tr.Name(d.traits[k]); }
@@ -727,7 +727,7 @@ public partial class Game {
             LogLine l = s.log[i];
             int col = l.kind == 2 ? Art.RedDark : (l.kind == 1 ? 0xFF2E5A44 : (l.kind == 3 ? 0xFF4A2A6A : Art.InkMid));
             G.TextL(PX + 10, y + 6, "第" + Convert.ToString((int)(l.time / 24) + 1) + "日", Art.InkLight, 11, false);
-            y = G.TextWrap(PX + 52, y, PW - 62, l.text, col, 12, 16);
+            y = G.TextWrap(PX + 52, y, PW - 62, l.Text(), col, 12, 16);
             y = y + 2;
         }
         G.TextL(PX + 12, PY + PH - 12, "斩妖 " + Convert.ToString(s.beastsKilled) + "  陨落 " + Convert.ToString(s.deaths) + "  叛逃 " + Convert.ToString(s.deserters) + "  兽潮 " + Convert.ToString(s.raids), Art.InkLight, 11, false);

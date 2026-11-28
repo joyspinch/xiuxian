@@ -4,10 +4,13 @@ using System.Collections.Generic;
 namespace Xx;
 
 public class LogLine {
-    public string text;
+    public string key;
+    public string zh;
+    public List<string> args;
     public int kind;     // 0 普通 1 好事 2 坏事 3 大事
     public double time;
-    public LogLine(string text, int kind, double time) { this.text = text; this.kind = kind; this.time = time; }
+    public LogLine(string key, string zh, List<string> args, int kind, double time) { this.key = key; this.zh = zh; this.args = args; this.kind = kind; this.time = time; }
+    public string Text() { return Msg.Render(this.key, this.zh, this.args); }
 }
 
 public class Beast {
@@ -25,7 +28,8 @@ public class Beast {
     public double hitFlash;
     public int facing = 1;
     public bool dead;
-    public string Name() { return this.kind == 0 ? "狼妖" : (this.kind == 1 ? "熊罴精" : "赤睛妖王"); }
+    public string Name() { return Beast.KindName(this.kind); }
+    public static string KindName(int k) { return k == 0 ? L.T("beast.wolf", "狼妖") : (k == 1 ? L.T("beast.bear", "熊罴精") : L.T("beast.king", "赤睛妖王")); }
 }
 
 public class Fmt {
@@ -114,7 +118,7 @@ public class Sect {
         this.ds[3].job = Job.Gather;
         this.ds[4].job = Job.Gather;
         this.nextRaid = 24 * 6 + 10;
-        this.Log("云墨宗开山立派。五名弟子随掌门来到此地。", 3);
+        this.Log("log.found", "云墨宗开山立派。五名弟子随掌门来到此地。", 3);
     }
 
     // ---------------- 时间 ----------------
@@ -124,23 +128,37 @@ public class Sect {
     public int Year() { return this.Day() / (DaysPerSeason * 4) + 1; }
     public bool Winter() { return this.Season() == 3; }
     public static string SeasonName(int s) {
-        if (s == 0) { return "春"; }
-        if (s == 1) { return "夏"; }
-        if (s == 2) { return "秋"; }
-        return "冬";
+        if (s == 0) { return L.T("season.spring", "春"); }
+        if (s == 1) { return L.T("season.summer", "夏"); }
+        if (s == 2) { return L.T("season.autumn", "秋"); }
+        return L.T("season.winter", "冬");
+    }
+    public static string DirName(int d) {
+        if (d == 0) { return L.T("dir.west", "西"); }
+        if (d == 1) { return L.T("dir.east", "东"); }
+        if (d == 2) { return L.T("dir.north", "北"); }
+        return L.T("dir.south", "南");
     }
     public string DateText() {
         int d = this.Day() % DaysPerSeason + 1;
         int h = (int)this.Hour();
         string hh = h < 10 ? "0" + Convert.ToString(h) : Convert.ToString(h);
-        return "第" + Realm.Num(this.Year()) + "年 " + Sect.SeasonName(this.Season()) + " 第" + Realm.Num(d) + "日 " + hh + "时";
+        List<string> a = new List<string>();
+        a.Add(Realm.Num(this.Year())); a.Add(Sect.SeasonName(this.Season())); a.Add(Realm.Num(d)); a.Add(hh);
+        return L.Fmt(L.T("date.fmt", "第{0}年 {1} 第{2}日 {3}时"), a);
     }
 
-    public void Log(string text, int kind) {
-        this.log.Add(new LogLine(text, kind, this.time));
+    public void Log(string key, string zh, int kind) { this.Log(key, zh, kind, Msg.A()); }
+    public void Log(string key, string zh, int kind, List<string> args) {
+        this.log.Add(new LogLine(key, zh, args, kind, this.time));
         if (this.log.Count > 200) { this.log.RemoveAt(0); }
     }
-    public void Banner(string text, int kind) { this.banner = text; this.bannerT = 4.0; this.bannerKind = kind; }
+    public string bannerKey = "";
+    public string bannerZh = "";
+    public List<string> bannerArgs = new List<string>();
+    public void Banner(string key, string zh, int kind) { this.Banner(key, zh, kind, Msg.A()); }
+    public void Banner(string key, string zh, int kind, List<string> args) { this.bannerKey = key; this.bannerZh = zh; this.bannerArgs = args; this.banner = key; this.bannerT = 4.0; this.bannerKind = kind; }
+    public string BannerText() { return this.banner == "" ? "" : Msg.Render(this.bannerKey, this.bannerZh, this.bannerArgs); }
 
     public int ActiveCount() {
         int n = 0;
@@ -156,7 +174,7 @@ public class Sect {
     public Disciple MakeDisciple(int forceRoots) {
         Disciple d = new Disciple(this.nextId);
         this.nextId = this.nextId + 1;
-        d.name = Names.Make(this.rng);
+        d.nameCode = Names.Make(this.rng);
         int rc = forceRoots;
         if (rc <= 0) {
             double q = this.rng.Unit() - Math.Min(0.25, this.fame / 400.0);
@@ -236,7 +254,7 @@ public class Sect {
         d.job = Job.Gather;
         this.Join(d);
         if (d.rootCount == 1) { this.heavenRoot = true; }
-        this.Log(d.name + "（" + d.RootName() + "）拜入山门。", 1);
+        this.Log("log.join", "{0}（{1}）拜入山门。", 1, Msg.A(Msg.N(d), Msg.Tk("G", d.RootBits())));
     }
     public void Reject(int idx) {
         if (idx < 0 || idx >= this.recruits.Count) { return; }
@@ -277,7 +295,7 @@ public class Sect {
         if (this.time > this.nextRaid) { this.Raid(); }
         if (this.ActiveCount() == 0 && !this.lost) {
             this.lost = true;
-            this.Log("宗门人去楼空，山门就此断绝。", 2);
+            this.Log("log.lost", "宗门人去楼空，山门就此断绝。", 2);
         }
     }
 
@@ -285,11 +303,11 @@ public class Sect {
         int day = this.Day();
         if (day % DaysPerSeason == 0) {
             int s = this.Season();
-            this.Log(Sect.SeasonName(s) + "季到了。" + (s == 3 ? "灵田停长，山中妖兽躁动。" : ""), 0);
+            if (s == 3) { this.Log("log.winter", "{0}季到了。灵田停长，山中妖兽躁动。", 0, Msg.A(Msg.Tk("Z", s))); } else { this.Log("log.season", "{0}季到了。", 0, Msg.A(Msg.Tk("Z", s))); }
             this.recruits.Clear();
             int n = 2 + (this.fame >= 60 ? 1 : 0);
             for (int i = 0; i < n; i = i + 1) { this.recruits.Add(this.MakeDisciple(0)); }
-            this.Banner(Convert.ToString(n) + " 名少年在山门外求见", 1);
+            this.Banner("banner.recruits", "{0} 名少年在山门外求见", 1, Msg.A(Convert.ToString(n)));
         }
         for (int i = 0; i < this.ds.Count; i = i + 1) { this.ds[i].daysServed = this.ds[i].daysServed + 1; }
     }
@@ -345,13 +363,13 @@ public class Sect {
             t.hours = t.hours - 1;
             if (t.hours <= 0) { d.thoughts.RemoveAt(i); }
         }
-        if (d.hunger < 20) { d.thoughts.Add(new Thought("饥肠辘辘", -15, -1)); }
-        else if (d.hunger > 70) { d.thoughts.Add(new Thought("吃得饱", d.Has(Tr.Glutton) ? 10 : 4, -1)); }
-        if (d.energy < 15) { d.thoughts.Add(new Thought("困乏", -10, -1)); }
-        if (d.health < 50) { d.thoughts.Add(new Thought("伤痛", -10, -1)); }
+        if (d.hunger < 20) { d.thoughts.Add(new Thought("th.hungry", "饥肠辘辘", -15, -1)); }
+        else if (d.hunger > 70) { d.thoughts.Add(new Thought("th.fed", "吃得饱", d.Has(Tr.Glutton) ? 10 : 4, -1)); }
+        if (d.energy < 15) { d.thoughts.Add(new Thought("th.tired", "困乏", -10, -1)); }
+        if (d.health < 50) { d.thoughts.Add(new Thought("th.hurt", "伤痛", -10, -1)); }
         int ti = d.Tile();
-        if (this.world.qi[ti] > 1.5) { d.thoughts.Add(new Thought("灵气充沛", 6, -1)); }
-        if (this.stock[Res.Food] <= 0) { d.thoughts.Add(new Thought("宗门断粮", -8, -1)); }
+        if (this.world.qi[ti] > 1.5) { d.thoughts.Add(new Thought("th.qi", "灵气充沛", 6, -1)); }
+        if (this.stock[Res.Food] <= 0) { d.thoughts.Add(new Thought("th.nofood", "宗门断粮", -8, -1)); }
         int near = 0;
         bool gentleNear = false;
         for (int i = 0; i < this.ds.Count; i = i + 1) {
@@ -364,11 +382,11 @@ public class Sect {
                 if (o.Has(Tr.Gentle)) { gentleNear = true; }
             }
         }
-        if (d.Has(Tr.Loner) && near > 2) { d.thoughts.Add(new Thought("人多嘈杂", -8, -1)); }
-        if (gentleNear) { d.thoughts.Add(new Thought("同门温厚", 5, -1)); }
-        if (d.act == Act.Cultivate && d.FengShui(this.world, ti) > 1.1) { d.thoughts.Add(new Thought("风水相合", 4, -1)); }
-        if (d.act == Act.Cultivate && d.FengShui(this.world, ti) < 0.9) { d.thoughts.Add(new Thought("五行相克", -4, -1)); }
-        if (this.beasts.Count > 0) { d.thoughts.Add(new Thought(d.Has(Tr.Brave) ? "跃跃欲试" : "妖兽在侧", d.Has(Tr.Brave) ? 3 : -6, -1)); }
+        if (d.Has(Tr.Loner) && near > 2) { d.thoughts.Add(new Thought("th.crowd", "人多嘈杂", -8, -1)); }
+        if (gentleNear) { d.thoughts.Add(new Thought("th.gentle", "同门温厚", 5, -1)); }
+        if (d.act == Act.Cultivate && d.FengShui(this.world, ti) > 1.1) { d.thoughts.Add(new Thought("th.fsgood", "风水相合", 4, -1)); }
+        if (d.act == Act.Cultivate && d.FengShui(this.world, ti) < 0.9) { d.thoughts.Add(new Thought("th.fsbad", "五行相克", -4, -1)); }
+        if (this.beasts.Count > 0) { d.thoughts.Add(new Thought(d.Has(Tr.Brave) ? "th.eager" : "th.beasts", d.Has(Tr.Brave) ? "跃跃欲试" : "妖兽在侧", d.Has(Tr.Brave) ? 3 : -6, -1)); }
 
         double target = 55;
         if (d.Has(Tr.Steady)) { target = target + 6; }
@@ -384,8 +402,8 @@ public class Sect {
             this.Release(d);
             d.act = Act.Desert;
             d.path.Clear();
-            this.Log(d.name + " 心灰意冷，留书一封，叛出了宗门。", 2);
-            this.Banner(d.name + " 叛出宗门", 2);
+            this.Log("log.desert", "{0} 心灰意冷，留书一封，叛出了宗门。", 2, Msg.A(Msg.N(d)));
+            this.Banner("banner.desert", "{0} 叛出宗门", 2, Msg.A(Msg.N(d)));
         }
         // 低心境：游荡
         if (d.mood < 20 && d.act != Act.Desert && d.act != Act.Tribulation && d.act != Act.Breakthrough && d.act != Act.Fight && this.rng.Chance(0.2)) {
@@ -404,7 +422,7 @@ public class Sect {
             d.hunger = 0;
             d.health = d.health - 1.2 * dh;
             this.starvedHours = this.starvedHours + 1;
-            if (d.health <= 0) { this.Kill(d, "饿死"); return; }
+            if (d.health <= 0) { this.Kill(d, Msg.M("cause.starve", "饿死")); return; }
         }
         if (d.act == Act.Sleep && d.path.Count == 0) {
             d.energy = Math.Min(100, d.energy + (d.inBed ? 12 : 7) * dh);
@@ -422,24 +440,24 @@ public class Sect {
     }
 
     // ---------------- 死亡 ----------------
-    public void Kill(Disciple d, string cause) {
+    public void Kill(Disciple d, string cause) {   // cause = Msg.M(...) 标记
         if (!d.alive) { return; }
         d.alive = false;
         d.deathCause = cause;
         this.deathLog.Add(cause);
         this.Release(d);
         this.deaths = this.deaths + 1;
-        this.Log(d.name + "（" + Realm.Name(d.level) + "）" + cause + "。", 2);
-        this.Banner(d.name + " " + cause, 2);
+        this.Log("log.death", "{0}（{1}）{2}。", 2, Msg.A(Msg.N(d), Msg.Tk("R", d.level), cause));
+        this.Banner("banner.death", "{0} {1}", 2, Msg.A(Msg.N(d), cause));
         for (int i = 0; i < this.ds.Count; i = i + 1) {
             Disciple o = this.ds[i];
             if (o == d || !o.Active()) { continue; }
             double b = this.Bond(d.id, o.id);
             if (b >= 25) {
-                o.AddThought("痛失至交" + d.name, -28, 120);
-                this.Log(o.name + " 与 " + d.name + " 情同手足，悲恸不已。", 2);
+                o.AddThoughtA("th.lostfriend", "痛失至交{0}", Msg.N(d), -28, 120);
+                this.Log("log.grief", "{0} 与 {1} 情同手足，悲恸不已。", 2, Msg.A(Msg.N(o), Msg.N(d)));
             } else {
-                o.AddThought("同门陨落", -8, 72);
+                o.AddThought("th.fallen", "同门陨落", -8, 72);
             }
         }
     }
@@ -769,7 +787,7 @@ public class Sect {
                 this.stock[Res.Food] = this.stock[Res.Food] - 1;
                 d.hunger = Math.Min(100, d.hunger + 60);
                 if (d.hunger < 60 && this.stock[Res.Food] > 0) { this.stock[Res.Food] = this.stock[Res.Food] - 1; d.hunger = Math.Min(100, d.hunger + 60); }
-                if (d.Has(Tr.Glutton)) { d.AddThought("大快朵颐", 6, 8); }
+                if (d.Has(Tr.Glutton)) { d.AddThought("th.feast", "大快朵颐", 6, 8); }
             }
             this.AutoEquip(d);
             d.act = Act.Idle;
@@ -779,7 +797,7 @@ public class Sect {
             if (this.stock[Res.PillHeal] > 0 && d.health < 80) {
                 this.stock[Res.PillHeal] = this.stock[Res.PillHeal] - 1;
                 d.health = Math.Min(100, d.health + 45);
-                d.AddThought("服下疗伤丹", 3, 12);
+                d.AddThought("th.healpill", "服下疗伤丹", 3, 12);
             }
             d.act = Act.Idle;
             return;
@@ -797,7 +815,7 @@ public class Sect {
         }
         if (a == Act.Sleep) {
             if (d.energy >= 99 && !this.NightHours() || d.energy >= 100) {
-                if (!d.inBed) { d.AddThought("睡在地上", -6, 12); } else { d.AddThought("睡得安稳", 3, 10); }
+                if (!d.inBed) { d.AddThought("th.floor", "睡在地上", -6, 12); } else { d.AddThought("th.bed", "睡得安稳", 3, 10); }
                 this.Release(d);
                 d.act = Act.Idle;
             }
@@ -845,7 +863,7 @@ public class Sect {
                 b.built = true;
                 b.user = -1;
                 w.Recompute();
-                this.Log(d.name + " 建成了" + Bld.Name(b.kind) + "。", 1);
+                this.Log("log.built", "{0} 建成了{1}。", 1, Msg.A(Msg.N(d), Msg.Tk("B", b.kind)));
                 this.Release(d);
                 d.act = Act.Idle;
             } else if (!this.WorkHours()) { this.Release(d); d.act = Act.Idle; }
@@ -861,7 +879,7 @@ public class Sect {
                 int r = b.craft;
                 this.stock[r] = this.stock[r] + 1;
                 if (r == Res.Artifact) { this.artifactsMade = this.artifactsMade + 1; } else { this.pillsMade = this.pillsMade + 1; }
-                if (r != Res.PillQi || this.pillsMade <= 1) { this.Log(d.name + " 炼成一" + (r == Res.Artifact ? "件" : "枚") + Res.Name(r) + "。", 1); }
+                if (r != Res.PillQi || this.pillsMade <= 1) { if (r == Res.Artifact) { this.Log("log.forged", "{0} 炼成一件{1}。", 1, Msg.A(Msg.N(d), Msg.Tk("S", r))); } else { this.Log("log.brewed", "{0} 炼成一枚{1}。", 1, Msg.A(Msg.N(d), Msg.Tk("S", r))); } }
                 b.craft = -1; b.craftT = 0;
                 this.Release(d);
                 d.act = Act.Idle;
@@ -899,7 +917,7 @@ public class Sect {
         if (!d.artifact && this.stock[Res.Artifact] > 0) {
             this.stock[Res.Artifact] = this.stock[Res.Artifact] - 1;
             d.artifact = true;
-            d.AddThought("得了法器", 5, 24);
+            d.AddThought("th.artifact", "得了法器", 5, 24);
         }
     }
 
@@ -911,8 +929,8 @@ public class Sect {
             d.level = d.level + 1;
             this.fame = this.fame + 1;
             this.breakthroughs = this.breakthroughs + 1;
-            d.AddThought("修为精进", 10, 36);
-            if (d.level == 6 || d.level >= 9) { this.Log(d.name + " 突破至" + Realm.Name(d.level) + "。", 1); }
+            d.AddThought("th.progress", "修为精进", 10, 36);
+            if (d.level == 6 || d.level >= 9) { this.Log("log.advance", "{0} 突破至{1}。", 1, Msg.A(Msg.N(d), Msg.Tk("R", d.level))); }
             return;
         }
         if (d.level == 8) {
@@ -920,8 +938,8 @@ public class Sect {
             d.act = Act.Breakthrough;
             d.actTime = 3;
             d.path.Clear();
-            this.Log(d.name + " 灵力圆满，开始冲击筑基！", 3);
-            this.Banner(d.name + " 冲击筑基", 3);
+            this.Log("log.breakstart", "{0} 灵力圆满，开始冲击筑基！", 3, Msg.A(Msg.N(d)));
+            this.Banner("banner.breakstart", "{0} 冲击筑基", 3, Msg.A(Msg.N(d)));
             return;
         }
         // 筑基后期 → 金丹：天劫
@@ -934,8 +952,8 @@ public class Sect {
         this.tribPrep = 8;
         this.tribStrikes = 5 + this.rng.Range(5);
         this.tribNext = 0;
-        this.Log(d.name + " 金丹将成，劫云在其头顶汇聚！八个时辰后天雷落下。", 3);
-        this.Banner("劫云汇聚：" + d.name + " 即将渡劫", 3);
+        this.Log("log.tribstart", "{0} 金丹将成，劫云在其头顶汇聚！八个时辰后天雷落下。", 3, Msg.A(Msg.N(d)));
+        this.Banner("banner.tribstart", "劫云汇聚：{0} 即将渡劫", 3, Msg.A(Msg.N(d)));
     }
 
     public double BreakChance(Disciple d) {
@@ -956,23 +974,23 @@ public class Sect {
             d.level = 9;
             this.fame = this.fame + 15;
             this.breakthroughs = this.breakthroughs + 1;
-            d.AddThought("筑基功成", 25, 96);
+            d.AddThought("th.founded", "筑基功成", 25, 96);
             d.health = 100;
-            this.Log(d.name + " 筑基成功！寿元大增，辟谷有成。", 3);
-            this.Banner(d.name + " 筑基成功", 1);
-            for (int i = 0; i < this.ds.Count; i = i + 1) { if (this.ds[i] != d && this.ds[i].Active()) { this.ds[i].AddThought("同门筑基，与有荣焉", 5, 48); } }
+            this.Log("log.founded", "{0} 筑基成功！寿元大增，辟谷有成。", 3, Msg.A(Msg.N(d)));
+            this.Banner("banner.founded", "{0} 筑基成功", 1, Msg.A(Msg.N(d)));
+            for (int i = 0; i < this.ds.Count; i = i + 1) { if (this.ds[i] != d && this.ds[i].Active()) { this.ds[i].AddThought("th.peerfound", "同门筑基，与有荣焉", 5, 48); } }
         } else {
             this.failedBreaks = this.failedBreaks + 1;
             d.qi = d.qi * 0.6;
             if (d.mood < 25 && this.rng.Chance(0.3)) {
-                this.Kill(d, "冲关时心魔入体，走火入魔而亡");
+                this.Kill(d, Msg.M("cause.demon", "冲关时心魔入体，走火入魔而亡"));
                 return;
             }
             d.health = d.health - 30;
-            d.AddThought("冲关失败", -20, 96);
-            this.Log(d.name + " 冲击筑基失败，经脉受损。（成功率 " + Fmt.Pct(p) + "）", 2);
-            this.Banner(d.name + " 冲关失败", 2);
-            if (d.health <= 0) { this.Kill(d, "冲关失败，经脉尽断"); }
+            d.AddThought("th.breakfail", "冲关失败", -20, 96);
+            this.Log("log.breakfail", "{0} 冲击筑基失败，经脉受损。（成功率 {1}）", 2, Msg.A(Msg.N(d), Fmt.Pct(p)));
+            this.Banner("banner.breakfail", "{0} 冲关失败", 2, Msg.A(Msg.N(d)));
+            if (d.health <= 0) { this.Kill(d, Msg.M("cause.meridians", "冲关失败，经脉尽断")); }
         }
     }
 
@@ -989,7 +1007,7 @@ public class Sect {
         if (d.health < 35 && this.stock[Res.PillHeal] > 0) {
             this.stock[Res.PillHeal] = this.stock[Res.PillHeal] - 1;
             d.health = Math.Min(100, d.health + 45);
-            this.Log(d.name + " 雷劫中服下疗伤丹，稳住伤势。", 0);
+            this.Log("log.tribpill", "{0} 雷劫中服下疗伤丹，稳住伤势。", 0, Msg.A(Msg.N(d)));
         }
         double dmg = 22 + this.rng.Unit() * 12;
         if (d.artifact) { dmg = dmg * 0.7; }
@@ -1007,7 +1025,7 @@ public class Sect {
             guards[i].health = guards[i].health - share;
             guards[i].hitFlash = 1;
             this.AddBond(guards[i].id, d.id, 6);
-            if (guards[i].health <= 0) { this.Kill(guards[i], "为" + d.name + "护法，被天雷劈中身亡"); }
+            if (guards[i].health <= 0) { this.Kill(guards[i], Msg.M("cause.guard", "为{0}护法，被天雷劈中身亡", Msg.N(d))); }
         }
         dmg = dmg - share * guards.Count;
         if (guards.Count > 0) { this.tribGuarded = true; }
@@ -1020,7 +1038,7 @@ public class Sect {
         this.tribStrikes = this.tribStrikes - 1;
         if (d.health <= 0) {
             this.tribTarget = -1;
-            this.Kill(d, "渡劫失败，身死道消");
+            this.Kill(d, Msg.M("cause.trib", "渡劫失败，身死道消"));
             return;
         }
         if (this.tribStrikes <= 0) {
@@ -1032,11 +1050,11 @@ public class Sect {
             this.tribs = this.tribs + 1;
             if (this.tribGuarded) { this.guardedTribs = this.guardedTribs + 1; }
             this.tribGuarded = false;
-            d.AddThought("金丹大道", 40, 240);
-            this.Log(d.name + " 渡过雷劫，凝结金丹！云墨宗名动一方。", 3);
-            this.Banner(d.name + " 结成金丹！", 1);
+            d.AddThought("th.core", "金丹大道", 40, 240);
+            this.Log("log.core", "{0} 渡过雷劫，凝结金丹！云墨宗名动一方。", 3, Msg.A(Msg.N(d)));
+            this.Banner("banner.core", "{0} 结成金丹！", 1, Msg.A(Msg.N(d)));
             if (!this.won) { this.won = true; this.wonTime = this.time; }
-            for (int i = 0; i < this.ds.Count; i = i + 1) { if (this.ds[i] != d && this.ds[i].Active()) { this.ds[i].AddThought("宗门出了金丹真人", 12, 96); } }
+            for (int i = 0; i < this.ds.Count; i = i + 1) { if (this.ds[i] != d && this.ds[i].Active()) { this.ds[i].AddThought("th.peercore", "宗门出了金丹真人", 12, 96); } }
         }
     }
 
@@ -1085,9 +1103,8 @@ public class Sect {
         if (spawned == 0) { side = (side + 1) % 4; }
         this.nextRaid = this.time + 24 * (7 + this.rng.Range(4));
         if (spawned > 0) {
-            string dir = side == 0 ? "西" : (side == 1 ? "东" : (side == 2 ? "北" : "南"));
-            this.Log(dir + "面山林传来兽吼，" + Convert.ToString(spawned) + " 头妖兽来袭！", 2);
-            this.Banner(dir + "面 " + Convert.ToString(spawned) + " 头妖兽来袭", 2);
+            this.Log("log.raid", "{0}面山林传来兽吼，{1} 头妖兽来袭！", 2, Msg.A(Msg.Tk("D", side), Convert.ToString(spawned)));
+            this.Banner("banner.raid", "{0}面 {1} 头妖兽来袭", 2, Msg.A(Msg.Tk("D", side), Convert.ToString(spawned)));
         }
     }
 
@@ -1122,8 +1139,8 @@ public class Sect {
                     if (tg.level >= Realm.FoundStart) { dmg = dmg * 0.6; }
                     tg.health = tg.health - dmg;
                     tg.hitFlash = 1;
-                    tg.AddThought("被妖兽所伤", -6, 24);
-                    if (tg.health <= 0) { this.Kill(tg, "被" + b.Name() + "咬杀"); }
+                    tg.AddThought("th.bitten", "被妖兽所伤", -6, 24);
+                    if (tg.health <= 0) { this.Kill(tg, Msg.M("cause.beast", "被{0}咬杀", Msg.Tk("K", b.kind))); }
                 }
                 continue;
             }
@@ -1168,9 +1185,9 @@ public class Sect {
                     this.fame = this.fame + 2;
                     d.kills = d.kills + 1;
                     this.stock[Res.Food] = this.stock[Res.Food] + (nb.kind == 0 ? 3 : (nb.kind == 1 ? 6 : 15));
-                    if (nb.kind == 2) { this.kingKills = this.kingKills + 1; this.fame = this.fame + 20; this.stock[Res.Herb] = this.stock[Res.Herb] + 10; this.Banner(d.name + " 斩杀赤睛妖王！", 1); }
-                    d.AddThought("斩妖除魔", d.Has(Tr.Brave) ? 15 : 8, 48);
-                    this.Log(d.name + " 斩杀一头" + nb.Name() + "。", 1);
+                    if (nb.kind == 2) { this.kingKills = this.kingKills + 1; this.fame = this.fame + 20; this.stock[Res.Herb] = this.stock[Res.Herb] + 10; this.Banner("banner.king", "{0} 斩杀赤睛妖王！", 1, Msg.A(Msg.N(d))); }
+                    d.AddThought("th.slay", "斩妖除魔", d.Has(Tr.Brave) ? 15 : 8, 48);
+                    this.Log("log.kill", "{0} 斩杀一头{1}。", 1, Msg.A(Msg.N(d), Msg.Tk("K", nb.kind)));
                 }
             }
             return;

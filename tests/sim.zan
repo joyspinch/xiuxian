@@ -84,7 +84,7 @@ public class Sim {
                 int from = Math.Max(0, s.log.Count - 25);
                 for (int i = from; i < s.log.Count; i = i + 1) {
                     double tt = s.log[i].time;
-                    Console.WriteLine("    第" + Convert.ToString((int)(tt / 24)) + "日 " + s.log[i].text);
+                    Console.WriteLine("    第" + Convert.ToString((int)(tt / 24)) + "日 " + s.log[i].Text());
                 }
             }
         }

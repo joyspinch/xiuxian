@@ -6,7 +6,7 @@ namespace Xx;
 // 存档序列化：整局宗门状态 ↔ 纯文本（每行一条记录，字段用 | 分隔，小数 ×1000 存整数）。
 // 纯逻辑，不碰磁盘；落盘由界面层经 Platform.SafeSave 原子写入。
 public class Persist {
-    public const int Version = 1;
+    public const int Version = 2;   // v2：人名存字码、纪事/念头存键+参数
 
     // ---------- 写 ----------
     List<string> lines = new List<string>();
@@ -21,6 +21,15 @@ public class Persist {
     }
     void Bo(bool v) { this.cur = this.cur + (v ? "|1" : "|0"); }
     void S(string v) { this.cur = this.cur + "|" + Persist.Clean(v); }
+    static string JoinArgs(List<string> a) {
+        string r = "";
+        for (int i = 0; i < a.Count; i = i + 1) { r = r + (i > 0 ? "^" : "") + a[i]; }
+        return r;
+    }
+    static List<string> SplitArgs(string s) {
+        if (s == null || s == "") { return new List<string>(); }
+        return s.Split('^');
+    }
     static string Clean(string s) {
         if (s == null) { return ""; }
         return s.Replace("|", "/").Replace("\n", " ");
@@ -74,7 +83,7 @@ public class Persist {
                 if (v > 0) { p.Rec("N"); p.I(a); p.I(b); p.D(v); }
             }
         }
-        for (int i = 0; i < s.log.Count; i = i + 1) { p.Rec("L"); p.I(s.log[i].kind); p.D(s.log[i].time); p.S(s.log[i].text); }
+        for (int i = 0; i < s.log.Count; i = i + 1) { LogLine l = s.log[i]; p.Rec("L"); p.I(l.kind); p.D(l.time); p.S(l.key); p.S(l.zh); p.S(Persist.JoinArgs(l.args)); }
         for (int i = 0; i < s.deathLog.Count; i = i + 1) { p.Rec("X"); p.S(s.deathLog[i]); }
         p.Rec("Z");
         p.Flush();
@@ -83,7 +92,7 @@ public class Persist {
 
     void Disc(string tag, Disciple d) {
         this.Rec(tag);
-        this.I(d.id); this.S(d.name);
+        this.I(d.id); this.S(d.nameCode);
         int bits = 0;
         for (int e = 0; e < 5; e = e + 1) { if (d.root[e]) { bits = bits | (1 << e); } }
         this.I(bits); this.I(d.rootCount); this.I(d.mainElem); this.I(d.job); this.I(d.level);
@@ -96,7 +105,7 @@ public class Persist {
         for (int k = 0; k < d.thoughts.Count; k = k + 1) {
             Thought t = d.thoughts[k];
             if (t.hours < 0) { continue; }
-            this.Rec(tag == "D" ? "U" : "u"); this.S(t.text); this.D(t.value); this.D(t.hours);
+            this.Rec(tag == "D" ? "U" : "u"); this.S(t.key); this.S(t.zh); this.S(t.arg); this.D(t.value); this.D(t.hours);
         }
     }
 
@@ -137,11 +146,12 @@ public class Persist {
     public static Sect Load(string text, out string error) {
         error = "";
         List<string> ls = text.Split('\n');
-        if (ls.Count < 3) { error = "存档为空"; return null; }
+        if (ls.Count < 3) { error = L.T("save.empty", "存档为空"); return null; }
         List<string> h = ls[0].Split('|');
-        if (h.Count < 4 || h[0] != "H") { error = "存档头损坏"; return null; }
+        if (h.Count < 4 || h[0] != "H") { error = L.T("save.header", "存档头损坏"); return null; }
         int ver = Convert.ToInt32(h[1]);
-        if (ver > Version) { error = "存档版本 " + Convert.ToString(ver) + " 比游戏新"; return null; }
+        if (ver > Version) { error = L.F("save.newer", "存档版本 {0} 比游戏新", Convert.ToString(ver)); return null; }
+        if (ver < 2) { error = L.T("save.old", "开发版旧存档（v1）格式不兼容，请重新开局"); return null; }
         // 迁移入口：ver < Version 时在这里补字段（目前只有 v1）
         int seed = Convert.ToInt32(h[2]);
         Sect s = new Sect(seed);
@@ -191,7 +201,7 @@ public class Persist {
                 if (tag == "D") { s.ds.Add(d); last = d; } else { s.recruits.Add(d); lastC = d; }
             } else if (tag == "U" || tag == "u") {
                 Disciple d = tag == "U" ? last : lastC;
-                if (d != null) { string tx = p.GS(); double v = p.GD(); double hr = p.GD(); d.thoughts.Add(new Thought(tx, v, hr)); }
+                if (d != null) { string tk = p.GS(); string tz = p.GS(); string ta = p.GS(); double v = p.GD(); double hr = p.GD(); Thought th = new Thought(tk, tz, v, hr); th.arg = ta; d.thoughts.Add(th); }
             } else if (tag == "E") {
                 Beast b = new Beast();
                 b.kind = p.GI(); b.px = p.GD(); b.py = p.GD(); b.hp = p.GD(); b.maxHp = p.GD(); b.atk = p.GD(); b.cd = p.GD(); b.life = p.GD();
@@ -202,23 +212,23 @@ public class Persist {
                 int a = p.GI(); int bb = p.GI(); double v = p.GD();
                 if (a >= 0 && bb >= 0 && a < Sect.MaxD && bb < Sect.MaxD) { s.bond[a * Sect.MaxD + bb] = v; s.bond[bb * Sect.MaxD + a] = v; }
             } else if (tag == "L") {
-                int k = p.GI(); double t = p.GD(); string tx = p.GS();
-                s.log.Add(new LogLine(tx, k, t));
+                int k = p.GI(); double t = p.GD(); string lk = p.GS(); string lz = p.GS(); string la = p.GS();
+                s.log.Add(new LogLine(lk, lz, Persist.SplitArgs(la), k, t));
             } else if (tag == "X") {
                 s.deathLog.Add(p.GS());
             } else if (tag == "Z") {
                 end = true;
             }
         }
-        if (!end) { error = "存档不完整（缺结尾）"; return null; }
-        if (p.bad) { error = "存档字段缺失"; return null; }
+        if (!end) { error = L.T("save.truncated", "存档不完整（缺结尾）"); return null; }
+        if (p.bad) { error = L.T("save.fields", "存档字段缺失"); return null; }
         w.Recompute();
         return s;
     }
 
     Disciple ReadDisc() {
         Disciple d = new Disciple(this.GI());
-        d.name = this.GS();
+        d.nameCode = this.GS();
         int bits = this.GI();
         for (int e = 0; e < 5; e = e + 1) { d.root[e] = (bits & (1 << e)) != 0; }
         d.rootCount = this.GI(); d.mainElem = this.GI(); d.job = this.GI(); d.level = this.GI();
