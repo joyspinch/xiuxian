@@ -7,7 +7,8 @@ cd "$(dirname "$0")"
 VER="${1:-0.1.0}"; shift || true
 ICON_ARGS=()
 if [ -f assets/icon-1024.png ]; then ICON_ARGS=(--icon "$PWD/assets/icon-1024.png"); fi
+export COMMON="${COMMON:-../common}"
 exec ../tools/release/package-mac.sh "$PWD" --name 云墨宗 --name-en "Yunmo Sect" \
   --bundle-id com.zangames.yunmozong --version "$VER" --exe xiuxian \
   --category public.app-category.simulation-games \
-  --copyright "© 2026 ZanGames" "${ICON_ARGS[@]}" --smoke 8 "$@"
+  --copyright "© 2026 ZanGames" "${ICON_ARGS[@]}" --smoke 8 --smoke-strict "$@"

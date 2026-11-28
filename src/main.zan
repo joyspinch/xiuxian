@@ -210,6 +210,7 @@ public class Loop : IGuiHostLoop {
     Director director;
     PadTest padTest;
     int smokeFrames = -1;
+    string zanShot;
     int frame;
     int updates;
     int lastHostMx = -99999;
@@ -230,6 +231,14 @@ public class Loop : IGuiHostLoop {
         if (Plat.vpad != null) { this.padTest = new PadTest(); }
         if (Environment.GetEnvironmentVariable("XIUXIAN_SETTEST") == "1") { this.setTest = new SetTest(Environment.GetEnvironmentVariable("XIUXIAN_SHOTS")); }
         string sm = Environment.GetEnvironmentVariable("XIUXIAN_SMOKE");
+        // 发行打包冒烟约定（tools/release）：ZAN_SMOKE_SHOT=<png> → 开一局、渲染约 2 秒后截图退出
+        string zs = Environment.GetEnvironmentVariable("ZAN_SMOKE_SHOT");
+        if (zs != null && zs != "" && sm != "1") {
+            this.smokeFrames = 120;
+            this.zanShot = zs;
+            this.game.NewGame(424242);
+            this.game.speed = 2;
+        }
         if (sm == "1") {
             string fr = Environment.GetEnvironmentVariable("XIUXIAN_FRAMES");
             this.smokeFrames = (fr != null && fr != "") ? Convert.ToInt32(fr) : 120;
@@ -288,7 +297,7 @@ public class Loop : IGuiHostLoop {
             host.RequestStop();
             return;
         }
-        if (this.smokeFrames >= 0) {
+        if (this.smokeFrames >= 0 && this.zanShot == null) {
             // 冒烟：每帧额外推进 2 游戏时，覆盖完整的仿真 + 绘制路径
             g.s.Advance(2.0);
             g.bot.Tick(g.s, 2.0);
@@ -313,7 +322,7 @@ public class Loop : IGuiHostLoop {
         this.frame = this.frame + 1;
         if (this.smokeFrames >= 0 && this.frame >= this.smokeFrames) {
             Sect s = this.game.s;
-            string shot = Environment.GetEnvironmentVariable("XIUXIAN_SHOT");
+            string shot = this.zanShot != null ? this.zanShot : Environment.GetEnvironmentVariable("XIUXIAN_SHOT");
             if (shot != null && shot != "") { Snap.Window(shot); }
             Console.WriteLine("XIUXIAN_SMOKE_OK frames=" + Convert.ToString(this.frame) + " day=" + Convert.ToString(s.Day()) + " disciples=" + Convert.ToString(s.ActiveCount()) + " fame=" + Convert.ToString(s.fame) + " buildings=" + Convert.ToString(s.world.buildings.Count) + " achievements=" + Convert.ToString(this.game.profile.Got()) + " backend=" + Canvas.Backend());
             host.RequestStop();

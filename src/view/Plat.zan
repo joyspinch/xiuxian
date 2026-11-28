@@ -36,7 +36,7 @@ public class Plat {
     public static bool Init(GuiHost h) {
         Plat.host = h;
         AppPaths.Init(Plat.Studio, Plat.GameDir);
-        Plat.automation = Has("XIUXIAN_SMOKE") || Has("XIUXIAN_TOUR") || Has("XIUXIAN_PADTEST");
+        Plat.automation = Has("XIUXIAN_SMOKE") || Has("XIUXIAN_TOUR") || Has("XIUXIAN_PADTEST") || Has("ZAN_SMOKE_SHOT");
         string dir;
         if (Plat.automation && !Has("ZAN_DATA_DIR")) {
             // 自动化不碰玩家的设置与存档：每次用一份干净的临时目录
