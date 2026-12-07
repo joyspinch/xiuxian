@@ -8,12 +8,14 @@ FILTER="debug info with an invalid version|duplicate libraries|nounwind|^Optimiz
 mkdir -p build
 "$ZAN_HOME/build/zanc" tests/smoke.zan src/sim --auto-stdlib --package-project "$ZAN_HOME" -o build/smoke 2>&1 | grep -v -E "$FILTER" || true
 ./build/smoke
+# ⓪ 语言包检查：10 种语言缺键/多余键/占位符/空译文/残留汉字（超长只警告）
+python3 -I ../common/platform/tools/loc.py check lang --quiet
 if [ "${HEADLESS_ONLY:-0}" = "1" ]; then exit 0; fi
 ./build.sh >/dev/null
 XIUXIAN_MUTE=1 XIUXIAN_SMOKE=1 XIUXIAN_FRAMES="${1:-120}" ./build/xiuxian | grep XIUXIAN_SMOKE_OK
 # ③ 巡演 + 模拟点击（建造页/选建筑/放置/改职司）
 T=$(mktemp -d)
-OUT=$(XIUXIAN_MUTE=1 XIUXIAN_TOUR="$T" ./build/xiuxian | grep UI-CHECK)
+OUT=$(XIUXIAN_MUTE=1 XIUXIAN_NOSHOT=1 XIUXIAN_TOUR="$T" ./build/xiuxian | grep UI-CHECK)
 echo "$OUT"
 rm -rf "$T"
 if echo "$OUT" | grep -q FAIL; then echo "UI-CHECK FAILED"; exit 1; fi

@@ -26,6 +26,7 @@ public class Director {
     int shotWait;
     void Shot(string n) {
         // 同步等外部截图：窗口保留上一帧（改状态之前的画面），截完再往下执行本步后续的状态修改
+        if (Environment.GetEnvironmentVariable("XIUXIAN_NOSHOT") == "1") { return; }
         string req = this.dir + "/.req";
         File.WriteAllText(req, n);
         int t = 0;
