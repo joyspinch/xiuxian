@@ -7,6 +7,8 @@ OUT="${OUT:-build/xiuxian}"
 mkdir -p "$(dirname "$OUT")"
 # 共享层（只读引用）：common/platform/src（存档/设置/显示/本地化）、common/steam/src、common/input/src（手柄）。
 COMMON="${COMMON:-../common}"
+# 引擎 2026-12 起不再自动 -L build/：Snap 的 DllImport("zan_gui") 需显式库路径（打包时由 package-mac.sh 另设）
+export ZAN_LIB_PATH="${ZAN_LIB_PATH:-$ZAN_HOME/build}"
 "$ZAN_HOME/build/zanc" src "$COMMON/platform/src" "$COMMON/steam/src" "$COMMON/input/src" --embed lang=lang --auto-stdlib --package-project "$ZAN_HOME" "$@" -o "$OUT" 2>&1 \
   | grep -v -E "debug info with an invalid version|duplicate libraries|nounwind|^Optimization report|^  (Escape|ARC|DCE|Devirt):|ZANPKG_MISSING" || true
 test -x "$OUT"

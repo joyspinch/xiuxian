@@ -20,7 +20,7 @@ public class Plat {
     public static FrameLimiter limiter;
     public static AchievementMap ach;
     public static FocusNav nav;
-    public static GuiHost host;
+    public static Game.Foundation.Gui.GuiHost host;
     public static VirtualBackend vpad;
     public static bool automation;
     public static bool overlayOn;          // Steam 界面打开中：游戏时间暂停
@@ -33,7 +33,7 @@ public class Plat {
 
     static bool Has(string env) { string v = Environment.GetEnvironmentVariable(env); return v != null && v != ""; }
 
-    public static bool Init(GuiHost h) {
+    public static bool Init(Game.Foundation.Gui.GuiHost h) {
         Plat.host = h;
         AppPaths.Init(Plat.Studio, Plat.GameDir);
         Plat.automation = Has("XIUXIAN_SMOKE") || Has("XIUXIAN_TOUR") || Has("XIUXIAN_PADTEST") || Has("ZAN_SMOKE_SHOT");

@@ -87,7 +87,14 @@ public class Director {
             this.Run(g, 8);
             this.wait = 30;
         }
-        else if (s == 17) { this.Shot("11-after"); return true; }
+        else if (s == 17) { this.Shot("11-after"); g.selB = g.s.world.buildings[0].id; g.tab = 0; this.wait = 4; }
+        else if (s == 18) { this.Shot("12-building"); g.selB = -1; g.s.Advance(24 * 8); g.tab = 2; this.wait = 4; }
+        else if (s == 19) { this.Shot("13-recruits"); g.OpenPause(false); this.wait = 4; }
+        else if (s == 20) { this.Shot("14-pause"); g.OpenSettings(); this.wait = 4; }
+        else if (s == 21) { this.Shot("15-settings"); g.CloseSettings(); g.showAch = true; this.wait = 4; }
+        else if (s == 22) { this.Shot("16-achievements"); g.showAch = false; g.showPause = false; g.showWin = true; this.wait = 4; }
+        else if (s == 23) { this.Shot("17-win"); g.showWin = false; g.state = Game.SMenu; this.wait = 4; }
+        else if (s == 24) { this.Shot("18-menu-continue"); return true; }
         return false;
     }
 }
@@ -158,7 +165,7 @@ public class SetTest {
     public SetTest(string dir) { this.dir = dir; }
     void Check(bool ok, string what) { Console.WriteLine("SET-CHECK " + what + " " + (ok ? "ok" : "FAIL")); if (!ok) { this.fails = this.fails + 1; } }
     void Shot(string n) { if (this.dir != null && this.dir != "") { Snap.Window(this.dir + "/" + n + ".png"); } }
-    public bool Tick(Game g, GuiHost host, double sec) {
+    public bool Tick(Game g, Game.Foundation.Gui.GuiHost host, double sec) {
         if (this.wait > 0) { this.wait = this.wait - sec; return false; }
         int s = this.step;
         this.step = this.step + 1;
@@ -216,7 +223,7 @@ public class Loop : IGuiHostLoop {
     int lastHostMx = -99999;
     int lastHostMy = -99999;
 
-    public void Start(GuiHost host) {
+    public void Start(Game.Foundation.Gui.GuiHost host) {
         // 默认 CPU 后端（与 common/kit 一致）：打包版 GL 驱动每个图元都 zgl_flush，本作上千图元/帧时帧率塌到个位数
         string be = Environment.GetEnvironmentVariable("XIUXIAN_BACKEND");
         if (be == "gl") { Canvas.SetBackend(1); } else { Canvas.SetBackend(0); }
@@ -249,7 +256,7 @@ public class Loop : IGuiHostLoop {
         }
     }
 
-    public void Event(GuiHost host, int kind, int code) {
+    public void Event(Game.Foundation.Gui.GuiHost host, int kind, int code) {
         Game g = this.game;
         if (g == null) { return; }
         if (kind == 2) {
@@ -265,11 +272,11 @@ public class Loop : IGuiHostLoop {
         }
     }
 
-    void Quit(GuiHost host) { this.game.SaveNow(); host.RequestStop(); }
+    void Quit(Game.Foundation.Gui.GuiHost host) { this.game.SaveNow(); host.RequestStop(); }
 
-    public void FixedUpdate(GuiHost host, int dt) { }
+    public void FixedUpdate(Game.Foundation.Gui.GuiHost host, int dt) { }
 
-    public void Update(GuiHost host, int dt) {
+    public void Update(Game.Foundation.Gui.GuiHost host, int dt) {
         Game g = this.game;
         if (g == null) { return; }
         Plat.Wait();
@@ -307,7 +314,7 @@ public class Loop : IGuiHostLoop {
         if (g.quitRequested) { this.Quit(host); }
     }
 
-    public void Render(GuiHost host, Canvas c, double alpha) {
+    public void Render(Game.Foundation.Gui.GuiHost host, Canvas c, double alpha) {
         if (this.game == null) { return; }
         G.Begin(c, host.StageWidth(), host.StageHeight());
         string icon = Environment.GetEnvironmentVariable("XIUXIAN_ICON");
@@ -356,7 +363,10 @@ public class Loop : IGuiHostLoop {
         G.RStroke(x + s * 0.03, y + s * 0.03, s * 0.94, s * 0.94, r * 0.85, 0x902A2622, s * 0.012);
     }
 
-    public void Stop(GuiHost host) {
+    public void Stop(Game.Foundation.Gui.GuiHost host) {
+        // 运行期缺键报告（巡演时每种语言跑一遍，必须为空）
+        string rep = Environment.GetEnvironmentVariable("XIUXIAN_LOCREPORT");
+        if (rep != null && rep != "") { Loc.WriteMissingReport(rep); }
         if (this.game != null) { this.game.SaveNow(); }
         Plat.Shutdown();
     }
@@ -364,7 +374,7 @@ public class Loop : IGuiHostLoop {
 
 public class App {
     public static void Main() {
-        GuiHost host = new GuiHost("云墨宗", 1280, 720, 16);
+        Game.Foundation.Gui.GuiHost host = new Game.Foundation.Gui.GuiHost("云墨宗", 1280, 720, 16);
         host.Run(new Loop());
     }
 }
