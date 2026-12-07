@@ -238,7 +238,7 @@ public partial class Game {
             G.FitL(362, 110, 560, Loc.TOr("game.title", "云墨宗"), 0x40000000, 54, 30, true);
             G.FitL(360, 108, 560, Loc.TOr("game.title", "云墨宗"), Art.Ink, 54, 30, true);
         }
-        Art.Seal(312, 382, 40, "宗");
+        if (Tx.Cjk()) { Art.Seal(312, 382, 40, "宗"); } else { Art.Seal(334, 82, 34, "宗"); }
         G.FitL(360, 170, 760, Tx.T("menu.sub"), Art.InkMid, 22, 14, true);
         G.FitL(360, 210, 760, Loc.TOr("menu.pitch", "招收弟子，看灵脉，布风水，熬过兽潮与天劫。"), Art.InkMid, 16, 11, false);
         G.FitL(360, 236, 760, Tx.T("menu.goal"), Art.RedDark, 16, 11, true);
@@ -254,7 +254,7 @@ public partial class Game {
             double byy = i <= 1 ? by : by + 60;
             bool hv = this.Hit(bxx, byy, w, i <= 1 ? 50 : 36);
             G.RRect(bxx, byy, w, i <= 1 ? 50 : 36, 6, prim ? (hv ? Art.RedDark : Art.Red) : (hv ? 0xFFE0D2B8 : 0xFFE9DEC6));
-            G.TextC(bxx + w / 2, byy + (i <= 1 ? 25 : 18), Tx.T(keys[i]), prim ? 0xFFF6EBDD : Art.Ink, i <= 1 ? 20 : 15, true);
+            G.FitC(bxx + w / 2, byy + (i <= 1 ? 25 : 18), w - 10, Tx.T(keys[i]), prim ? 0xFFF6EBDD : Art.Ink, i <= 1 ? 20 : 15, 8, true);
             if (this.ClickK("m" + Convert.ToString(i), bxx, byy, w, i <= 1 ? 50 : 36)) {
                 if (i == 0) { this.menuMsg = ""; this.ContinueGame(); }
                 else if (i == 1) { this.menuMsg = ""; this.NewGame(this.RandomSeed()); }
@@ -475,12 +475,13 @@ public partial class Game {
             int r = rs[k];
             string nm = Res.Name(r);
             string v = Convert.ToString(s.stock[r]);
-            double w = G.Measure(nm, 12) + G.Measure(v, 14) + 22;
+            double vw = G.Measure(v, 14);
+            double w = Math.Min(G.Measure(nm, 12) + vw + 22, 80);
             G.RRect(x, 9, w, 26, 4, 0xFF3A3530);
             G.Circle(x + 8, 22, 4, Art.ResColor(r));
-            G.TextL(x + 15, 22, nm, 0xFFB8AA90, 12, false);
+            double nsz = G.FitL(x + 15, 22, w - vw - 22, nm, 0xFFB8AA90, 12, 7, false);
             int vc = (r == Res.Food && s.stock[r] < s.ActiveCount() * 3) ? 0xFFFF7A60 : 0xFFF0E6D2;
-            G.TextL(x + 17 + G.Measure(nm, 12), 22, v, vc, 14, true);
+            G.TextR(x + w - 5, 22, v, vc, 14, true);
             x = x + w + 5;
         }
         // 速度
@@ -536,9 +537,9 @@ public partial class Game {
     }
 
     void Bar(double x, double y, double w, string label, double v, int col) {
-        G.TextL(x, y + 5, label, Art.InkMid, 12, false);
-        double bx = x + 34;
-        double bw = w - 34;
+        G.FitL(x, y + 5, 52, label, Art.InkMid, 12, 7, false);
+        double bx = x + 56;
+        double bw = w - 56;
         G.RRect(bx, y, bw, 10, 3, 0xFFDCD0B8);
         double p = v / 100.0;
         if (p < 0) { p = 0; }
@@ -557,10 +558,10 @@ public partial class Game {
             else if (this.Hit(PX + 4, y, PW - 8, rh)) { G.RRect(PX + 4, y, PW - 8, rh, 3, 0xFFEFE5D2); }
             G.Circle(PX + 14, y + 11, 5, Art.ElemColor(d.mainElem));
             G.Ring(PX + 14, y + 11, 5, Art.Ink, 0.8);
-            G.TextL(PX + 24, y + 11, d.Name(), Art.Ink, 13, true);
-            G.TextL(PX + 84, y + 11, Realm.Name(d.level), d.level >= 9 ? Art.RedDark : Art.InkMid, 12, false);
+            G.FitL(PX + 24, y + 11, 58, d.Name(), Art.Ink, 13, 8, true);
+            G.FitL(PX + 84, y + 11, 74, Realm.Name(d.level), d.level >= 9 ? Art.RedDark : Art.InkMid, 12, 7, false);
             G.RRect(PX + 160, y + 3, 34, 16, 3, 0xFFDCD0B8);
-            G.TextC(PX + 177, y + 11, Job.Name(d.job), Art.Ink, 11, false);
+            G.FitC(PX + 177, y + 11, 32, Job.Name(d.job), Art.Ink, 11, 6, false);
             // 心境 / 伤势小条
             int mc = d.mood > 60 ? Art.Jade : (d.mood > 30 ? Art.Gold : Art.Red);
             G.Rect(PX + 200, y + 6, 40, 4, 0xFFDCD0B8);

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using Gui;
 using Game.Kit;
@@ -20,12 +21,29 @@ public class Director {
     public int wait;
     int fieldsBefore;
     public Director(string dir) { this.dir = dir; }
-    void Shot(string n) { Snap.Window(this.dir + "/" + n + ".png"); }
+    // 截图：引擎 2026-12 删了 zan_gui_window_snapshot，改由外部 tools/tour.sh 用 screencapture -l 截窗口：
+    // 写请求文件 <dir>/.req（内容=文件名），等外部截完删掉它再继续。
+    int shotWait;
+    void Shot(string n) {
+        // 同步等外部截图：窗口保留上一帧（改状态之前的画面），截完再往下执行本步后续的状态修改
+        string req = this.dir + "/.req";
+        File.WriteAllText(req, n);
+        int t = 0;
+        while (File.Exists(req) && t < 4000) { System.Threading.Thread.Sleep(20); t = t + 20; }
+        this.shotWait = 0;
+    }
+    bool Waiting() {
+        if (this.shotWait <= 0) { return false; }
+        if (!File.Exists(this.dir + "/.req")) { this.shotWait = 0; return false; }
+        this.shotWait = this.shotWait - 1;
+        return true;
+    }
     void Run(Game g, double hours) {
         int n = (int)(hours / Sect.Step);
         for (int i = 0; i < n && !g.s.lost; i = i + 1) { g.bot.Tick(g.s, Sect.Step); g.s.Tick(Sect.Step); }
     }
     public bool Tick(Game g) {
+        if (this.Waiting()) { return false; }
         if (this.wait > 0) { this.wait = this.wait - 1; return false; }
         int s = this.step;
         this.step = this.step + 1;
@@ -94,7 +112,8 @@ public class Director {
         else if (s == 21) { this.Shot("15-settings"); g.CloseSettings(); g.showAch = true; this.wait = 4; }
         else if (s == 22) { this.Shot("16-achievements"); g.showAch = false; g.showPause = false; g.showWin = true; this.wait = 4; }
         else if (s == 23) { this.Shot("17-win"); g.showWin = false; g.state = Game.SMenu; this.wait = 4; }
-        else if (s == 24) { this.Shot("18-menu-continue"); return true; }
+        else if (s == 24) { this.Shot("18-menu-continue"); }
+        else if (s == 25) { return true; }
         return false;
     }
 }
