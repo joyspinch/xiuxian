@@ -161,7 +161,7 @@
 | 成就 23 个 + AchievementMap | 实测（本地）/ 仅编译（Steam） | 名称描述已本地化 |
 | Steam Overlay 打开时暂停 | 仅编译 | 需真 Steam 客户端 |
 | 手柄 | 实测（虚拟手柄 14 项） | 改键与托管开关仍只能键鼠；未接真手柄 |
-| macOS 打包（universal .app/zip/dmg + --smoke-strict） | 实测（12-01 前引擎） | 引擎 12 月更新后未重打 |
+| macOS 打包（.app/zip/dmg + --smoke-strict） | 实测 | ✅ 2026-12-07 新引擎实测：arm64 .app 4.5M / zip 2.0M / dmg 2.1M，`--smoke-strict` 窗口截图 3/3 非空白，并人工看过主菜单截图；⚠ x86_64 切片在新引擎下白屏（zan-lang 问题，见 tools/release README 已知问题 4），暂只出 arm64；⚠ Developer ID 签名 + 公证需要开发者账号 |
 | 应用图标 | 实测 | `./icon.sh`（依赖窗口截图，引擎删了快照后需改用 screencapture） |
 | 窗口标题本地化 | 未做 | GuiHost 在读语言包之前创建，标题固定「云墨宗」 |
 | Steam AppID / 库文件 / 签名公证 / Windows·Linux 构建 / OFL 字体 / 商店素材 | 未做 | 需要账号或用户提供的素材 |
