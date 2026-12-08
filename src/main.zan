@@ -8,10 +8,9 @@ using Xx;
 using Pad;
 using Platform;
 
+// 2026-12 新引擎删除了原生 zan_gui 驱动和窗口截图接口，这里保留为空操作；巡演截图改由 tools/tour.sh 外部截取。
 public class Snap {
-    [DllImport("zan_gui")]
-    static extern void zan_gui_window_snapshot(nint hwnd, string path);
-    public static void Window(string path) { zan_gui_window_snapshot(0, path); }
+    public static void Window(string path) { }
 }
 
 // 巡演：XIUXIAN_TOUR=<目录> 自动走遍各界面并截图（截图上下颠倒，用 sips -f vertical 翻正）
