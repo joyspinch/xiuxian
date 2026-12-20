@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using Gui;
-using Game.Kit;
+using Zan.Gui;
+using Zan.Game.Kit;
 using Platform;
 
 namespace Xx;

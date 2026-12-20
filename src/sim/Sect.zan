@@ -696,6 +696,7 @@ public class Sect {
                 t = w.FindNearest(start, World.QBuilding, kind, 0, d.path, maxS);
                 if (t < 0) { return false; }
                 cont = w.ById(w.bAt[t]);
+                if (cont == null) { return false; }
                 cont.craft = recipe;
                 cont.craftT = 0;
                 this.PayRecipe(recipe);

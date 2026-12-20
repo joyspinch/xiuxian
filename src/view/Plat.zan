@@ -1,10 +1,11 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
-using Gui;
+using Zan.Gui;
 using Platform;
 using Steam;
 using Pad;
+using Zan.Game.Foundation.Gui;
 
 namespace Xx;
 
@@ -20,7 +21,7 @@ public class Plat {
     public static FrameLimiter limiter;
     public static AchievementMap ach;
     public static FocusNav nav;
-    public static Game.Foundation.Gui.GuiHost host;
+    public static Zan.Game.Foundation.Gui.GuiHost host;
     public static VirtualBackend vpad;
     public static bool automation;
     public static bool overlayOn;          // Steam 界面打开中：游戏时间暂停
@@ -33,7 +34,7 @@ public class Plat {
 
     static bool Has(string env) { string v = Environment.GetEnvironmentVariable(env); return v != null && v != ""; }
 
-    public static bool Init(Game.Foundation.Gui.GuiHost h) {
+    public static bool Init(Zan.Game.Foundation.Gui.GuiHost h) {
         Plat.host = h;
         AppPaths.Init(Plat.Studio, Plat.GameDir);
         Plat.automation = Has("XIUXIAN_SMOKE") || Has("XIUXIAN_TOUR") || Has("XIUXIAN_PADTEST") || Has("ZAN_SMOKE_SHOT");
