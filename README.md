@@ -32,7 +32,7 @@ XIUXIAN_PADTEST=1 ./build/xiuxian   # 虚拟 Xbox 手柄走完整操作链，输
 ./package-mac.sh 0.1.0 --dmg  # 经 tools/release 打 .app/zip/dmg 并 --smoke
 ```
 
-公共层（只读引用，见 build.sh）：`common/platform/src`（AppPaths/SafeSave/Settings/Display/KeyRebind/Loc）、`common/steam/src`（Steamworks，找不到库自动空操作）、`common/input/src`（手柄）。与它们的接缝集中在 `src/view/Plat.zan`。
+公共层（只读引用，见 build.sh）：`common/platform/src`（AppPaths/SafeSave/Settings/Display/KeyRebind/Loc）、`Zan.Sdk.Steam/src`（Steamworks，找不到库自动空操作）、`Zan.Gamepad/src`（手柄）。与它们的接缝集中在 `src/view/Plat.zan`。
 窗口类测试（冒烟第②③段、手柄自测、图标、打包 --smoke）需要屏幕未锁定：锁屏时宿主不推进窗口。
 
 | 环境变量 | 作用 |

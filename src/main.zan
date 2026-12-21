@@ -5,7 +5,7 @@ using Zan.Gui;
 using Zan.Game.Kit;
 using Zan.Game.Foundation.Gui;
 using Xx;
-using Pad;
+using Zan.Gamepad;
 using Platform;
 
 // 2026-12 新引擎删除了原生 zan_gui 驱动和窗口截图接口，这里保留为空操作；巡演截图改由 tools/tour.sh 外部截取。
@@ -136,18 +136,18 @@ public class PadTest {
         this.step = this.step + 1;
         this.wait = 4;
         if (s == 0) { this.wait = 20; }
-        else if (s == 1) { this.Tap(Btn.South); }                 // 第一下只亮焦点
-        else if (s == 2) { this.Tap(Btn.South); this.wait = 10; } // 第二下按「开山立派」
-        else if (s == 3) { this.Check(g.state == Game.SPlay, "菜单确认开局"); g.speed = 0; this.Tap(Btn.RB); }
-        else if (s == 4) { this.Check(g.tab == 1, "RB 切到建造页"); this.Tap(Btn.West); }
+        else if (s == 1) { this.Tap(GamepadButton.South); }                 // 第一下只亮焦点
+        else if (s == 2) { this.Tap(GamepadButton.South); this.wait = 10; } // 第二下按「开山立派」
+        else if (s == 3) { this.Check(g.state == Game.SPlay, "菜单确认开局"); g.speed = 0; this.Tap(GamepadButton.RB); }
+        else if (s == 4) { this.Check(g.tab == 1, "RB 切到建造页"); this.Tap(GamepadButton.West); }
         else if (s == 5) { this.Check(g.padPanel, "X 进面板"); Plat.nav.SetFocusKey("b0"); }
-        else if (s == 6) { this.Tap(Btn.South); }
-        else if (s == 7) { this.Check(g.buildKind == Bld.Field, "确认键选灵田"); this.Tap(Btn.Down); }
-        else if (s == 8) { this.Tap(Btn.South); }
+        else if (s == 6) { this.Tap(GamepadButton.South); }
+        else if (s == 7) { this.Check(g.buildKind == Bld.Field, "确认键选灵田"); this.Tap(GamepadButton.Down); }
+        else if (s == 8) { this.Tap(GamepadButton.South); }
         else if (s == 9) { this.Check(g.buildKind == Bld.Dorm, "十字键下移到寝舍并确认"); Plat.nav.SetFocusKey("b0"); }
-        else if (s == 10) { this.Tap(Btn.South); }
-        else if (s == 11) { this.Tap(Btn.East); }
-        else if (s == 12) { this.Check(!g.padPanel && g.buildKind == Bld.Field, "B 回地图且保留建造"); this.curX0 = g.curX; this.Tap(Btn.Right); }
+        else if (s == 10) { this.Tap(GamepadButton.South); }
+        else if (s == 11) { this.Tap(GamepadButton.East); }
+        else if (s == 12) { this.Check(!g.padPanel && g.buildKind == Bld.Field, "B 回地图且保留建造"); this.curX0 = g.curX; this.Tap(GamepadButton.Right); }
         else if (s == 13) {
             this.Check(g.curX == this.curX0 + 1, "十字键移动光标");
             World w = g.s.world;
@@ -159,15 +159,15 @@ public class PadTest {
                 }
             }
             this.fields = w.CountAll(Bld.Field);
-            this.Tap(Btn.South);
+            this.Tap(GamepadButton.South);
         }
-        else if (s == 14) { this.Check(g.s.world.CountAll(Bld.Field) == this.fields + 1, "确认键放置灵田"); this.Tap(Btn.East); }
-        else if (s == 15) { this.Check(g.buildKind < 0, "B 退出建造模式"); this.Tap(Btn.Start); }
+        else if (s == 14) { this.Check(g.s.world.CountAll(Bld.Field) == this.fields + 1, "确认键放置灵田"); this.Tap(GamepadButton.East); }
+        else if (s == 15) { this.Check(g.buildKind < 0, "B 退出建造模式"); this.Tap(GamepadButton.Start); }
         else if (s == 16) { this.Check(g.showPause, "Start 打开暂停菜单"); Plat.nav.SetFocusKey("p1"); }
-        else if (s == 17) { this.Tap(Btn.South); }
-        else if (s == 18) { this.Check(g.showSettings, "暂停菜单进设置"); this.Tap(Btn.East); }
-        else if (s == 19) { this.Check(!g.showSettings && g.showPause, "B 关设置"); this.Tap(Btn.East); }
-        else if (s == 20) { this.Check(!g.showPause, "B 关暂停"); this.Tap(Btn.RS); }
+        else if (s == 17) { this.Tap(GamepadButton.South); }
+        else if (s == 18) { this.Check(g.showSettings, "暂停菜单进设置"); this.Tap(GamepadButton.East); }
+        else if (s == 19) { this.Check(!g.showSettings && g.showPause, "B 关设置"); this.Tap(GamepadButton.East); }
+        else if (s == 20) { this.Check(!g.showPause, "B 关暂停"); this.Tap(GamepadButton.RS); }
         else if (s == 21) { this.Check(g.selD >= 0, "R3 选中弟子"); }
         else { Console.WriteLine(this.fails == 0 ? "XIUXIAN_PADTEST_OK" : "XIUXIAN_PADTEST_FAIL " + Convert.ToString(this.fails)); return true; }
         return false;
@@ -279,11 +279,11 @@ public class Loop : IGuiHostLoop {
         Game g = this.game;
         if (g == null) { return; }
         if (kind == 2) {
-            Pads.NoteKeyboard();
+            Gamepad.NoteKeyboard();
             if (code == 0) { g.clicked = true; }
             else if (code == 1) { g.rclicked = true; }
         } else if (kind == 4) {
-            Pads.NoteKeyboard();
+            Gamepad.NoteKeyboard();
             if (Plat.rebind.Listening()) { g.RebindResult(Plat.rebind.Feed(code)); return; }
             if (code == 27) { if (g.Escape()) { this.Quit(host); } return; }
             if (g.Modal() || g.state == Game.SMenu) { Plat.nav.FeedKey(code); }
@@ -304,7 +304,7 @@ public class Loop : IGuiHostLoop {
         g.mx = G.MouseX(hmx);
         g.my = G.MouseY(hmy);
         if (hmx != this.lastHostMx || hmy != this.lastHostMy) {
-            if (this.lastHostMx != -99999) { Plat.nav.Mouse(g.mx, g.my); Pads.NoteKeyboard(); }
+            if (this.lastHostMx != -99999) { Plat.nav.Mouse(g.mx, g.my); Gamepad.NoteKeyboard(); }
             this.lastHostMx = hmx; this.lastHostMy = hmy;
         }
         double sec = dt / 1000.0;

@@ -3,15 +3,14 @@ using System.IO;
 using System.Collections.Generic;
 using Zan.Gui;
 using Platform;
-using Steam;
-using Pad;
+using Zan.Sdk.Steam;
+using Zan.Gamepad;
 using Zan.Game.Foundation.Gui;
 
 namespace Xx;
 
-// 与公共层（common/platform · steam · input）的接缝。游戏代码只经由这里碰公共层。
+// 与公共层（common/platform）及官方包（Zan.Sdk.Steam · Zan.Gamepad）的接缝。
 public class Plat {
-    // TODO 上架：换成 Steamworks 后台分配的 AppID。为 0 时只用 Steam.Init（开发期靠 steam_appid.txt）。
     public const uint SteamAppId = 0u;
     public const string Studio = "ZanGames";
     public const string GameDir = "Yunmozong";
@@ -22,14 +21,13 @@ public class Plat {
     public static AchievementMap ach;
     public static FocusNav nav;
     public static Zan.Game.Foundation.Gui.GuiHost host;
-    public static VirtualBackend vpad;
+    public static VirtualGamepad vpad;
     public static bool automation;
-    public static bool overlayOn;          // Steam 界面打开中：游戏时间暂停
-    public static bool overlayPending;     // 刚打开：主循环据此弹出暂停菜单
+    public static bool overlayOn;
+    public static bool overlayPending;
     public static string savePath;
     public static string profilePath;
 
-    // 可重绑定的动作（顺序 = 设置界面顺序）
     public static string[] Actions = new string[] { "pause", "speed1", "speed2", "speed3", "fengshui", "bell", "build", "tab", "auto", "mute", "fullscreen" };
 
     static bool Has(string env) { string v = Environment.GetEnvironmentVariable(env); return v != null && v != ""; }
@@ -40,7 +38,6 @@ public class Plat {
         Plat.automation = Has("XIUXIAN_SMOKE") || Has("XIUXIAN_TOUR") || Has("XIUXIAN_PADTEST") || Has("ZAN_SMOKE_SHOT");
         string dir;
         if (Plat.automation && !Has("ZAN_DATA_DIR")) {
-            // 自动化不碰玩家的设置与存档：每次用一份干净的临时目录
             dir = Path.Combine(Path.GetTempPath(), "xiuxian-auto");
             if (!Directory.Exists(dir)) { Directory.CreateDirectory(dir); }
             Plat.savePath = Path.Combine(dir, "sect.sav");
@@ -67,7 +64,6 @@ public class Plat {
         s.DefaultBinding("mute", Vk.Letter("m"));
         s.DefaultBinding("fullscreen", Vk.F11);
         s.Load();
-        // 旧版设置里的 "zh" / "" → 新方案的语言代码；首次启动按系统语言自动选
         if (s.language == "zh") { s.language = "zh-Hans"; }
         Loc.InitGame(s);
         s.Save();
@@ -88,15 +84,15 @@ public class Plat {
         Plat.limiter = new FrameLimiter(s.fpsCap);
 
         if (Has("XIUXIAN_PADTEST")) {
-            Plat.vpad = new VirtualBackend();
-            Pads.Init(Plat.vpad);
-            Plat.vpad.Connect(0, Layout.Xbox, "Virtual Xbox Pad");
+            Plat.vpad = new VirtualGamepad();
+            Gamepad.Init(Plat.vpad);
+            Plat.vpad.Connect(0, GamepadLayout.Xbox, "Virtual Xbox Pad");
         } else {
-            Pads.Init();
+            Gamepad.Init();
         }
-        Pads.swapConfirm = s.GetInt("padConfirmEast", 0) == 1;
+        Gamepad.SwapConfirm = s.GetInt("padConfirmEast", 0) == 1;
         Plat.nav = new FocusNav();
-        Plat.nav.padEnabled = false;   // 由 Game 按模式喂入
+        Plat.nav.padEnabled = false;
         if (!Plat.automation) { Display.Apply(h, s); }
         Plat.ApplyAudio();
         return true;
@@ -123,13 +119,12 @@ public class Plat {
 
     public static void Frame(double sec) {
         Steam.Pump();
-        Pads.Update(sec);
+        Gamepad.Update(sec);
         if (!Plat.automation) { Display.Update(Plat.host); }
     }
     public static void Wait() { if (!Plat.automation) { Plat.limiter.Wait(); } }
     public static bool QuitRequested() { return Steam.QuitRequested; }
 
-    // ---- 存档 ----
     public static bool HasSave() { return SafeSave.Exists(Plat.savePath); }
     public static bool WriteSave(string text) { return SafeSave.Write(Plat.savePath, text, Persist.Version); }
     public static string ReadSave(out string error) {
@@ -139,7 +134,6 @@ public class Plat {
     }
     public static void DeleteSave() { SafeSave.Delete(Plat.savePath); }
 
-    // ---- 成就 ----
     public static void Unlock(int id) { Plat.ach.Unlock(id); }
     public static void SyncAchievements(bool[] got) { Plat.ach.SyncFrom(got); }
     public static void GameEnded(Profile p) {
@@ -149,19 +143,17 @@ public class Plat {
         Steam.StoreStats();
     }
 
-    // ---- 手柄 ----
-    public static bool SwapConfirm() { return Pads.swapConfirm; }
-    public static void SetSwapConfirm(bool v) { Pads.swapConfirm = v; }
-    public static Gamepad Pad() { return Pads.Any(); }
-    public static bool PadPressed(int b) { Gamepad g = Pads.Any(); return g.connected && g.Pressed(b); }
-    public static bool UsingPad() { return Pads.UsingPad(); }
-    public static string PadLabel(int b) { return Glyph.Label(Pads.ActiveLayout(), b); }
-    public static int PadColor(int b) { return Glyph.Color(Pads.ActiveLayout(), b); }
-    public static int PadTextColor(int b) { return Glyph.TextColor(Pads.ActiveLayout(), b); }
+    public static bool SwapConfirm() { return Gamepad.SwapConfirm; }
+    public static void SetSwapConfirm(bool v) { Gamepad.SwapConfirm = v; }
+    public static bool PadPressed(int b) { return Gamepad.Connected && Gamepad.Pressed(b); }
+    public static bool UsingPad() { return Gamepad.UsingPad; }
+    public static string PadLabel(int b) { return GamepadGlyph.Label(Gamepad.ActiveLayout, b); }
+    public static int PadColor(int b) { return GamepadGlyph.Color(Gamepad.ActiveLayout, b); }
+    public static int PadTextColor(int b) { return GamepadGlyph.TextColor(Gamepad.ActiveLayout, b); }
 
     public static void Shutdown() {
         if (Plat.settings != null) { Plat.settings.Save(); }
         Steam.Shutdown();
-        Pads.Shutdown();
+        Gamepad.Shutdown();
     }
 }
