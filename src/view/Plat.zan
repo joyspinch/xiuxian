@@ -33,13 +33,15 @@ public class Plat {
     static bool Has(string env) { string v = Environment.GetEnvironmentVariable(env); return v != null && v != ""; }
 
     public static bool Init(Zan.Game.Foundation.Gui.GuiHost h) {
+        bool ok = false;
+        try {
         Plat.host = h;
         AppPaths.Init(Plat.Studio, Plat.GameDir);
         Plat.automation = Has("XIUXIAN_SMOKE") || Has("XIUXIAN_TOUR") || Has("XIUXIAN_PADTEST") || Has("ZAN_SMOKE_SHOT");
         string dir;
         if (Plat.automation && !Has("ZAN_DATA_DIR")) {
             dir = Path.Combine(Path.GetTempPath(), "xiuxian-auto");
-            if (!Directory.Exists(dir)) { Directory.CreateDirectory(dir); }
+            if (!Directory.Exists(dir)) { Directory.CreateDirectoryRecursive(dir); }
             Plat.savePath = Path.Combine(dir, "sect.sav");
             Plat.profilePath = Path.Combine(dir, "profile.sav");
             SafeSave.Delete(Plat.savePath);
@@ -95,7 +97,11 @@ public class Plat {
         Plat.nav.padEnabled = false;
         if (!Plat.automation) { Display.Apply(h, s); }
         Plat.ApplyAudio();
+        ok = true;
         return true;
+        } finally {
+            if (!ok) { Sound.Shutdown(); Steam.Shutdown(); Gamepad.Shutdown(); }
+        }
     }
 
     public static void ApplyAudio() {
@@ -152,8 +158,12 @@ public class Plat {
     public static int PadTextColor(int b) { return GamepadGlyph.TextColor(Gamepad.ActiveLayout, b); }
 
     public static void Shutdown() {
-        if (Plat.settings != null) { Plat.settings.Save(); }
-        Steam.Shutdown();
-        Gamepad.Shutdown();
+        try {
+            if (Plat.settings != null) { Plat.settings.Save(); }
+        } finally {
+            Sound.Shutdown();
+            Steam.Shutdown();
+            Gamepad.Shutdown();
+        }
     }
 }

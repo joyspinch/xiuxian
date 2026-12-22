@@ -29,11 +29,14 @@ public class Sound {
     static Rng rng;
 
     public static void Init() {
+        Sound.Shutdown();
         if (Environment.GetEnvironmentVariable("XIUXIAN_MUTE") == "1") { Sound.muted = true; return; }
         if (!Audio.Open()) { return; }
+        bool ready = false;
+        try {
         Sound.rng = new Rng(4242);
         string dir = Path.Combine(Path.GetTempPath(), "xiuxian-sfx-v1");
-        if (!Directory.Exists(dir)) { Directory.CreateDirectory(dir); }
+        if (!Directory.Exists(dir)) { Directory.CreateDirectoryRecursive(dir); }
         Sound.sTick = Sound.Make(dir, "tick", Sound.Blip(1650, 0.045, 0.5));
         Sound.sButton = Sound.Make(dir, "button", Sound.Blip(900, 0.06, 0.45));
         Sound.sDeal = Sound.Make(dir, "deal", Sound.Swish(0.09));
@@ -53,6 +56,32 @@ public class Sound {
         }
         Sound.music = Sound.Make(dir, "music", Sound.Music());
         Sound.ok = true;
+        ready = true;
+        } finally {
+            if (!ready) { Sound.Shutdown(); }
+        }
+    }
+
+    static void CloseClip(ref AudioClip c) {
+        if (c != null) { c.Close(); c = null; }
+    }
+
+    public static void Shutdown() {
+        Sound.ok = false;
+        if (Sound.musicVoice != null) { Sound.musicVoice.Stop(); Sound.musicVoice = null; }
+        Sound.CloseClip(ref Sound.sTick); Sound.CloseClip(ref Sound.sDeal); Sound.CloseClip(ref Sound.sStamp);
+        Sound.CloseClip(ref Sound.sCoin); Sound.CloseClip(ref Sound.sWin); Sound.CloseClip(ref Sound.sLose);
+        Sound.CloseClip(ref Sound.sButton); Sound.CloseClip(ref Sound.sBomb); Sound.CloseClip(ref Sound.sBell);
+        Sound.CloseClip(ref Sound.sMult); Sound.CloseClip(ref Sound.sTotal); Sound.CloseClip(ref Sound.music);
+        if (Sound.notes != null) {
+            for (int i = 0; i < Sound.notes.Count; i = i + 1) {
+                AudioClip c = Sound.notes[i];
+                if (c != null) { c.Close(); }
+            }
+            Sound.notes.Clear();
+            Sound.notes = null;
+        }
+        if (Audio.IsOpen()) { Audio.StopAll(); Audio.Close(); }
     }
 
     static AudioClip Make(string dir, string name, float[] pcm) {
