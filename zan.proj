@@ -1,0 +1,6 @@
+name = xiuxian
+type = gui
+entry = src/main.zan
+target = exe
+gen.embed = lang
+capabilities = ["Clipboard", "File", "Native", "Net", "Process"]
